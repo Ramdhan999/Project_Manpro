@@ -1,0 +1,120 @@
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model UserBK {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("guru_bk") // "koordinator_bk" | "guru_bk"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Student {
+  id           Int                 @id @default(autoincrement())
+  nisn         String              @unique
+  name         String
+  school       String              @default("SMKN 4 Padalarang")
+  className    String
+  phone        String?
+  academicYear String              @default("2026/2027")
+  createdAt    DateTime            @default(now())
+  sessions     AssessmentSession[]
+}
+
+model Question {
+  id          Int                @id @default(autoincrement())
+  category    String // "R" | "I" | "A" | "S" | "E" | "C"
+  text        String             @db.Text
+  orderNumber Int
+  answers     AssessmentAnswer[]
+}
+
+model Major {
+  id                Int                @id @default(autoincrement())
+  code              String             @unique
+  name              String
+  degree            String             @default("S1") // "D3" | "D4" | "S1"
+  category          String // "Saintek" | "Soshum" | "Vokasi/Terapan"
+  riasecPrimary     String
+  riasecSecondary   String?
+  description       String             @db.Text
+  matchReasons      String             @db.Text
+  coreSubjects      String             @db.Text // JSON Array string
+  careerProspects   String             @db.Text // JSON Array string
+  passingGradeTip   String?            @db.Text
+  campuses          MajorOnCampus[]
+  assessmentResults AssessmentResult[]
+}
+
+model Campus {
+  id             Int             @id @default(autoincrement())
+  name           String
+  shortName      String
+  type           String // "PTN-BH" | "PTN" | "PTS"
+  city           String
+  province       String          @default("Jawa Barat")
+  accreditation  String // "Unggul" | "A" | "Baik Sekali" | "B"
+  logoUrl        String?
+  websiteUrl     String
+  admissionPaths String          @db.Text // JSON Array string: ["SNBP", "UTBK-SNBT", "Mandiri", "Beasiswa"]
+  majors         MajorOnCampus[]
+}
+
+model MajorOnCampus {
+  id                 Int     @id @default(autoincrement())
+  majorId            Int
+  campusId           Int
+  major              Major   @relation(fields: [majorId], references: [id], onDelete: Cascade)
+  campus             Campus  @relation(fields: [campusId], references: [id], onDelete: Cascade)
+  accreditationProdi String?
+  notes              String?
+
+  @@unique([majorId, campusId])
+}
+
+model AssessmentSession {
+  id             String             @id @default(cuid())
+  studentId      Int
+  student        Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  scoreR         Float              @default(0)
+  scoreI         Float              @default(0)
+  scoreA         Float              @default(0)
+  scoreS         Float              @default(0)
+  scoreE         Float              @default(0)
+  scoreC         Float              @default(0)
+  dominantRiasec String
+  summaryTraits  String?            @db.Text
+  completedAt    DateTime           @default(now())
+  answers        AssessmentAnswer[]
+  results        AssessmentResult[]
+}
+
+model AssessmentAnswer {
+  id         Int               @id @default(autoincrement())
+  sessionId  String
+  questionId Int
+  score      Int // 1 to 5
+  session    AssessmentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question   Question          @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, questionId])
+}
+
+model AssessmentResult {
+  id         Int               @id @default(autoincrement())
+  sessionId  String
+  majorId    Int
+  rank       Int // 1, 2, 3
+  matchScore Float // percentage e.g. 92.5
+  badgeLabel String? // "Pilihan Utama", "Alternatif Dekat", "Alternatif Berbobot"
+  session    AssessmentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  major      Major             @relation(fields: [majorId], references: [id], onDelete: Cascade)
+}
