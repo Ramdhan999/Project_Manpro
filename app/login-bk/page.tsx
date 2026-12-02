@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Compass, ShieldCheck, Lock, Mail, ArrowRight, AlertCircle, KeyRound } from "lucide-react";
+import { Compass, Lock, Mail, ArrowRight, AlertCircle } from "lucide-react";
 
 export default function LoginBKPage() {
   const router = useRouter();
@@ -35,11 +35,6 @@ export default function LoginBKPage() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const fillQuickAccount = (e: string, p: string) => {
-    setEmail(e);
-    setPassword(p);
   };
 
   return (
@@ -78,7 +73,7 @@ export default function LoginBKPage() {
                 <input
                   type="email"
                   required
-                  placeholder="nenda@smkn4padalarang.sch.id"
+                  placeholder="guru.bk@smkn4padalarang.sch.id"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -120,32 +115,6 @@ export default function LoginBKPage() {
               </button>
             </div>
           </form>
-
-          {/* Quick Access Helper for Testing */}
-          <div className="pt-4 border-t border-slate-100 space-y-2">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
-              <KeyRound className="w-3.5 h-3.5 text-indigo-500" /> Akun Terdaftar (Uji Coba Pengujian):
-            </span>
-            <div className="space-y-1.5">
-              <button
-                type="button"
-                onClick={() => fillQuickAccount("nenda@smkn4padalarang.sch.id", "GuruBK2026!")}
-                className="w-full text-left p-2 rounded-lg bg-slate-50 hover:bg-indigo-50 text-[11px] text-slate-600 hover:text-indigo-700 transition border border-slate-200 flex justify-between items-center"
-              >
-                <span><strong>Ibu Nenda (Koordinator BK):</strong> nenda@...</span>
-                <span className="text-[10px] text-indigo-600 font-semibold">Klik Isi</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => fillQuickAccount("bk@smkn4padalarang.sch.id", "SMKN4Hebat!")}
-                className="w-full text-left p-2 rounded-lg bg-slate-50 hover:bg-indigo-50 text-[11px] text-slate-600 hover:text-indigo-700 transition border border-slate-200 flex justify-between items-center"
-              >
-                <span><strong>Tim BK SMKN 4:</strong> bk@...</span>
-                <span className="text-[10px] text-indigo-600 font-semibold">Klik Isi</span>
-              </button>
-            </div>
-          </div>
         </div>
 
         <div className="text-center text-xs text-slate-400">

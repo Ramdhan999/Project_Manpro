@@ -16,6 +16,8 @@ export async function POST(req: Request) {
         name: string;
         className: string;
         school?: string;
+        academicYear?: string;
+        email?: string;
         phone?: string;
       };
       answers: AnswerInput[];
@@ -41,14 +43,18 @@ export async function POST(req: Request) {
       update: {
         name: student.name.trim(),
         className: student.className.trim(),
-        school: student.school || "SMKN 4 Padalarang",
+        school: student.school ? student.school.trim() : "SMKN 4 Padalarang",
+        academicYear: student.academicYear ? student.academicYear.trim() : "2026/2027",
+        email: student.email ? student.email.trim() : null,
         phone: student.phone ? student.phone.trim() : null,
       },
       create: {
         nisn: student.nisn.trim(),
         name: student.name.trim(),
         className: student.className.trim(),
-        school: student.school || "SMKN 4 Padalarang",
+        school: student.school ? student.school.trim() : "SMKN 4 Padalarang",
+        academicYear: student.academicYear ? student.academicYear.trim() : "2026/2027",
+        email: student.email ? student.email.trim() : null,
         phone: student.phone ? student.phone.trim() : null,
       },
     });

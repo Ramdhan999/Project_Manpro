@@ -23,6 +23,7 @@ model Student {
   name         String
   school       String              @default("SMKN 4 Padalarang")
   className    String
+  email        String?
   phone        String?
   academicYear String              @default("2026/2027")
   createdAt    DateTime            @default(now())

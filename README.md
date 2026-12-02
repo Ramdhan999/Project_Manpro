@@ -11,7 +11,7 @@ Proyek Informatika Terapan (IFTER IFB-499) Program Studi Informatika, Fakultas T
    - *Landing page mobile-first* responsif sesuai desain Figma.
    - Modal input identitas ringkas (Nama, NISN, Kelas/Konsentrasi Keahlian SMK, No. WhatsApp).
 2. **Kuesioner Minat Holland RIASEC (`/kuesioner`)**
-   - 24 butir pertanyaan asesmen minat bakat terstandar vokasi SMK.
+   - 30 butir pertanyaan asesmen minat bakat terstandar vokasi SMK (5 butir per dimensi Holland RIASEC).
    - Skala Likert 5 poin interaktif, indikator progres *realtime*, navigasi lompat nomor soal, dan penyimpanan sesi lokal (*auto-save*).
 3. **Mesin Rekomendasi (*Rule-Based Engine*) & Laporan PDF (`/hasil/[sessionId]`)**
    - Kalkulasi kecocokan (*Match Score %*) dan pemeringkatan Top 3–5 Jurusan (Pilihan Utama, Alternatif Dekat, Alternatif Berbobot).

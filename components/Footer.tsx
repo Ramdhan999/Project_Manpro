@@ -1,67 +1,38 @@
 import Link from "next/link";
-import { Compass, Heart } from "lucide-react";
+import { Compass } from "lucide-react";
 
 export default function Footer() {
   return (
-    <footer className="bg-slate-900 text-slate-300 pt-12 pb-8 border-t border-slate-800 no-print">
+    <footer className="bg-white border-t border-slate-100 py-8 no-print">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-10">
-          {/* Brand Info */}
-          <div className="md:col-span-2 space-y-4">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-indigo-500 flex items-center justify-center text-white">
-                <Compass className="w-5 h-5" />
-              </div>
-              <span className="text-2xl font-black tracking-tight text-white">arah.</span>
+        <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+          {/* Left Brand */}
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white shadow-sm shadow-indigo-200">
+              <Compass className="w-4 h-4" />
             </div>
-            <p className="text-sm text-slate-400 max-w-md leading-relaxed">
-              Sistem Rekomendasi Jurusan Perguruan Tinggi Berbasis Aturan Minat Siswa SMKN 4 Padalarang.
-              Membantu siswa menemukan masa depan yang selaras dengan potensi dan bekal vokasi.
-            </p>
-            <div className="text-xs text-slate-500">
-              Mata Kuliah IFB-499 Informatika Terapan (IFTER) • Institut Teknologi Nasional (ITENAS) Bandung
+            <div>
+              <span className="text-xl font-black tracking-tight text-slate-900">arah.</span>
+              <p className="text-xs text-slate-400">Kenali potensi. Temukan arah.</p>
             </div>
           </div>
 
-          {/* Quick Links */}
-          <div>
-            <h4 className="text-sm font-semibold uppercase tracking-wider text-white mb-4">Navigasi Utama</h4>
-            <ul className="space-y-2 text-sm text-slate-400">
-              <li>
-                <Link href="/" className="hover:text-white transition">Beranda</Link>
-              </li>
-              <li>
-                <Link href="/jurusan" className="hover:text-white transition">Eksplorasi Jurusan</Link>
-              </li>
-              <li>
-                <Link href="/kampus" className="hover:text-white transition">Direktori Kampus</Link>
-              </li>
-              <li>
-                <Link href="/edukasi" className="hover:text-white transition">Pusat Edukasi Seleksi</Link>
-              </li>
-            </ul>
+          {/* Center Links */}
+          <div className="flex items-center gap-6 text-xs text-slate-500 font-medium">
+            <Link href="/privasi" className="hover:text-slate-900 transition">
+              Privasi
+            </Link>
+            <Link href="/ketentuan" className="hover:text-slate-900 transition">
+              Ketentuan
+            </Link>
+            <Link href="/kontak" className="hover:text-slate-900 transition">
+              Hubungi kami
+            </Link>
           </div>
 
-          {/* Mitra & Pengembang */}
-          <div>
-            <h4 className="text-sm font-semibold uppercase tracking-wider text-white mb-4">Mitra & Kolaborasi</h4>
-            <ul className="space-y-2 text-sm text-slate-400">
-              <li>Unit BK SMKN 4 Padalarang</li>
-              <li>Koordinator: Ibu Nenda, S.Pd.</li>
-              <li>Kelompok D-05 Informatika ITENAS</li>
-              <li className="pt-2">
-                <Link href="/login-bk" className="text-indigo-400 hover:text-indigo-300 font-medium">
-                  Portal Guru BK →
-                </Link>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div className="border-t border-slate-800 pt-6 flex flex-col sm:flex-row justify-between items-center text-xs text-slate-500 gap-4">
-          <p>© 2026 arah. Hak Cipta Dilindungi Undang-Undang.</p>
-          <p className="flex items-center gap-1">
-            Dibuat dengan <Heart className="w-3.5 h-3.5 text-rose-500 inline fill-rose-500" /> untuk Pendidikan Vokasi Indonesia
+          {/* Right Copyright */}
+          <p className="text-xs text-slate-400">
+            © 2026 arah. Untuk masa depanmu.
           </p>
         </div>
       </div>

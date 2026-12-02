@@ -6,14 +6,18 @@ import { useRouter } from "next/navigation";
 import {
   Compass,
   ArrowRight,
-  BookOpen,
-  School,
+  ArrowUpRight,
   Sparkles,
-  CheckCircle2,
-  Users,
-  Award,
-  ShieldCheck,
+  Clock,
+  GraduationCap,
   X,
+  User,
+  SlidersHorizontal,
+  ShieldCheck,
+  Target,
+  HeartHandshake,
+  School,
+  FileText,
 } from "lucide-react";
 
 export default function HomePage() {
@@ -23,12 +27,15 @@ export default function HomePage() {
     name: "",
     nisn: "",
     school: "SMKN 4 Padalarang",
-    className: "XII RPL 1",
-    academicYear: "2026/2027",
+    className: "",
+    academicYear: "",
+    email: "",
     phone: "",
-    agree: true,
+    agree: false,
   });
   const [errorMsg, setErrorMsg] = useState("");
+
+  const academicYearOptions = ["2026/2027", "2025/2026", "2027/2028"];
 
   const classOptions = [
     "XII RPL 1",
@@ -51,6 +58,14 @@ export default function HomePage() {
       setErrorMsg("Nama lengkap dan NISN wajib diisi.");
       return;
     }
+    if (!formData.className) {
+      setErrorMsg("Silakan pilih Kelas / Konsentrasi Keahlian terlebih dahulu.");
+      return;
+    }
+    if (!formData.academicYear) {
+      setErrorMsg("Silakan pilih Tahun Ajaran terlebih dahulu.");
+      return;
+    }
     if (!formData.agree) {
       setErrorMsg("Mohon setujui ketentuan privasi untuk melanjutkan.");
       return;
@@ -58,6 +73,8 @@ export default function HomePage() {
 
     // Simpan identitas siswa ke localStorage untuk sesi pengerjaan kuesioner
     localStorage.setItem("arah_student_data", JSON.stringify(formData));
+    // Pastikan sesi Guru BK sebelumnya (jika ada di browser yang sama) ditutup agar tidak terakses siswa
+    fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     setModalOpen(false);
     router.push("/kuesioner");
   };
@@ -67,247 +84,286 @@ export default function HomePage() {
       {/* Background Decorative Gradients */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[500px] bg-gradient-to-tr from-indigo-200/40 via-purple-100/30 to-pink-100/20 blur-3xl -z-10 pointer-events-none" />
 
-      {/* Hero Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-20 lg:pt-20 lg:pb-28">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+      {/* Hero Section (Full Viewport on Desktop & Responsive) */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[calc(100vh-4rem)] flex flex-col justify-between py-6 sm:py-10 lg:py-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center my-auto">
           {/* Left Text Column */}
-          <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-50 border border-indigo-200/60 text-indigo-700 text-xs sm:text-sm font-semibold shadow-sm">
-              <Sparkles className="w-4 h-4 text-indigo-600" />
-              <span>Platform Rekomendasi Jurusan & Edukasi Kampus</span>
+          <div className="lg:col-span-6 space-y-6 text-center lg:text-left">
+            {/* Pill Badge */}
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-xs font-bold tracking-wider shadow-sm">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+              <span>LANGKAH KECIL, MASA DEPAN BESAR</span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.15]">
-              Masa depanmu, dimulai dari{" "}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-violet-600">
-                arah yang tepat.
-              </span>
+            {/* Main Headline */}
+            <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-black text-slate-900 tracking-tight leading-[1.12]">
+              Masa depanmu,<br className="hidden sm:inline" />
+              dimulai dari{" "}
+              <span className="text-indigo-600">arah</span><br className="hidden sm:inline" />
+              yang tepat.
             </h1>
 
-            <p className="text-lg sm:text-xl text-slate-600 max-w-2xl leading-relaxed mx-auto lg:mx-0">
-              Kenali minat dan potensimu melalui asesmen terstandar. Temukan program studi
-              perguruan tinggi (PTN & PTS) yang selaras dengan bekal kejuruanmu, lalu
-              rencanakan langkah sukses bersama Guru BK SMKN 4 Padalarang.
+            {/* Description */}
+            <p className="text-base sm:text-lg text-slate-600 max-w-xl leading-relaxed mx-auto lg:mx-0">
+              Kenali minat dan potensimu. Temukan program studi yang selaras, lalu rencanakan langkah kuliah bersama guru BK.
             </p>
 
             {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row gap-4 pt-2 justify-center lg:justify-start">
+            <div className="flex flex-col sm:flex-row items-center gap-3.5 pt-1 justify-center lg:justify-start">
               <button
                 id="mulai"
                 onClick={() => setModalOpen(true)}
-                className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-lg shadow-indigo-300 hover:shadow-indigo-400 transition-all transform hover:-translate-y-0.5"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-lg shadow-indigo-200 hover:shadow-indigo-300 transition-all transform hover:-translate-y-0.5"
               >
-                Mulai Tes Minat
-                <ArrowRight className="w-5 h-5" />
+                <ArrowUpRight className="w-5 h-5" />
+                Mulai tes minat
               </button>
 
-              <Link
-                href="/jurusan"
-                className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 shadow-sm transition"
+              <a
+                href="#cara-kerja"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 shadow-sm transition"
               >
-                Lihat Direktori Jurusan
-              </Link>
+                Lihat cara kerja
+              </a>
             </div>
 
-            {/* Micro Highlights */}
-            <div className="pt-6 grid grid-cols-3 gap-4 border-t border-slate-200/80 text-left">
+            {/* Estimate note */}
+            <div className="flex items-center justify-center lg:justify-start gap-2 text-xs text-slate-500 font-medium">
+              <Clock className="w-3.5 h-3.5 text-slate-400" />
+              <span>±10 menit</span>
+              <span>·</span>
+              <span>30 pernyataan</span>
+              <span>·</span>
+              <span>Tanpa biaya</span>
+            </div>
+
+            {/* Micro Pillars */}
+            <div className="pt-6 grid grid-cols-3 gap-4 border-t border-slate-100 text-left">
               <div>
-                <p className="text-2xl font-bold text-slate-900">100%</p>
-                <p className="text-xs text-slate-500 font-medium">Akses Mandiri Siswa</p>
+                <p className="text-sm font-bold text-slate-900">Kenali diri</p>
+                <p className="text-xs text-slate-500 mt-0.5">Minat & kekuatan</p>
               </div>
               <div>
-                <p className="text-2xl font-bold text-indigo-600">Top 3-5</p>
-                <p className="text-xs text-slate-500 font-medium">Rekomendasi Jurusan</p>
+                <p className="text-sm font-bold text-slate-900">Jelajahi prodi</p>
+                <p className="text-xs text-slate-500 mt-0.5">Pilihan yang relevan</p>
               </div>
               <div>
-                <p className="text-2xl font-bold text-slate-900">PTN & PTS</p>
-                <p className="text-xs text-slate-500 font-medium">Jawa Barat & Nasional</p>
+                <p className="text-sm font-bold text-slate-900">Diskusi BK</p>
+                <p className="text-xs text-slate-500 mt-0.5">Langkah lebih yakin</p>
               </div>
             </div>
           </div>
 
-          {/* Right Visual Column */}
-          <div className="lg:col-span-5 relative">
-            <div className="relative mx-auto max-w-md lg:max-w-none">
-              {/* Main Visual Card */}
-              <div className="relative rounded-3xl bg-white p-6 shadow-2xl shadow-indigo-100 border border-slate-200/80 overflow-hidden">
-                <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-                  <div className="flex items-center gap-2">
-                    <div className="w-3 h-3 rounded-full bg-rose-400" />
-                    <div className="w-3 h-3 rounded-full bg-amber-400" />
-                    <div className="w-3 h-3 rounded-full bg-emerald-400" />
-                  </div>
-                  <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">
-                    Hasil Analisis Siswa
-                  </span>
-                </div>
+          {/* Right Visual Column (Card Photo Ditingkatkan Ukuran & Elegan) */}
+          <div className="lg:col-span-6 relative flex justify-center lg:justify-end">
+            <div className="relative w-full max-w-lg lg:max-w-xl">
+              {/* Outer soft lavender/indigo card frame */}
+              <div className="relative rounded-[2.5rem] bg-gradient-to-tr from-indigo-100/70 via-purple-50/50 to-indigo-50/80 p-4 sm:p-5 lg:p-6 border-2 border-indigo-100 shadow-xl shadow-indigo-100/50">
+                <div className="relative rounded-3xl overflow-hidden shadow-lg aspect-[16/10] bg-slate-100">
+                  <img
+                    src="/images/awal.png"
+                    alt="Siswa SMKN 4 Padalarang berdiskusi rencana studi"
+                    className="w-full h-full object-cover object-center transform hover:scale-105 transition-transform duration-700"
+                  />
 
-                <div className="py-5 space-y-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-md shadow-indigo-200">
-                      NP
+                  {/* Top-left pill badge */}
+                  <div className="absolute top-4 left-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 backdrop-blur-md shadow-md text-slate-800 text-xs font-bold border border-slate-100">
+                    <GraduationCap className="w-4 h-4 text-emerald-600" />
+                    <span>Untuk siswa kelas X–XII</span>
+                  </div>
+
+                  {/* Bottom floating card */}
+                  <div className="absolute bottom-4 left-4 right-4 sm:right-auto sm:max-w-[310px] bg-white/95 backdrop-blur-md p-3.5 rounded-2xl shadow-xl border border-slate-100 flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 shadow-sm">
+                      <Sparkles className="w-5 h-5 text-emerald-600" />
                     </div>
                     <div>
-                      <h4 className="font-bold text-slate-900">Nabila Putri</h4>
-                      <p className="text-xs text-slate-500">SMKN 4 Padalarang • XII RPL 1</p>
-                    </div>
-                  </div>
-
-                  {/* Recommendation Preview Cards */}
-                  <div className="space-y-2.5 pt-2">
-                    <div className="p-3.5 rounded-2xl bg-gradient-to-r from-indigo-50 to-indigo-100/60 border border-indigo-200 flex items-center justify-between">
-                      <div>
-                        <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider">
-                          Pilihan Utama
-                        </span>
-                        <p className="text-sm font-bold text-slate-900">Teknik Informatika</p>
-                        <p className="text-xs text-slate-600">ITB • ITENAS • POLBAN</p>
-                      </div>
-                      <div className="text-right">
-                        <span className="text-xl font-extrabold text-indigo-600">92%</span>
-                        <p className="text-[10px] text-indigo-500 font-medium">Match Score</p>
-                      </div>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                      <div>
-                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                          Alternatif Dekat
-                        </span>
-                        <p className="text-xs font-bold text-slate-800">Sistem Informasi</p>
-                      </div>
-                      <span className="text-sm font-bold text-slate-700">88%</span>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-                      <div>
-                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                          Alternatif Berbobot
-                        </span>
-                        <p className="text-xs font-bold text-slate-800">Sains Data & Statistika</p>
-                      </div>
-                      <span className="text-sm font-bold text-slate-700">84%</span>
+                      <p className="text-[11px] text-slate-500 font-medium">Selangkah lebih kenal dirimu</p>
+                      <p className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">Ada banyak jalan untuk potensimu.</p>
                     </div>
                   </div>
                 </div>
-
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                  <span className="flex items-center gap-1 font-medium text-emerald-600">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Terverifikasi Guru BK
-                  </span>
-                  <span>Kode RIASEC: IRC</span>
-                </div>
-              </div>
-
-              {/* Floating Pill Badge */}
-              <div className="absolute -bottom-5 -left-4 bg-slate-900 text-white px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs font-medium border border-slate-800">
-                <Sparkles className="w-4 h-4 text-amber-400" />
-                <span>Ada banyak jalan untuk potensimu</span>
               </div>
             </div>
           </div>
         </div>
+
+        {/* Trust Banner at bottom of Hero (Matching Figma) */}
+        <div className="mt-10 flex items-center justify-center gap-2 text-xs text-slate-500 text-center">
+          <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>Data pribadimu terlindungi. Hasil tes untuk eksplorasi, bukan penentu kelulusan.</span>
+        </div>
       </section>
 
-      {/* 3 Langkah Mudah Section */}
-      <section className="bg-white border-y border-slate-200 py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <h2 className="text-xs uppercase font-bold tracking-widest text-indigo-600 mb-2">
-              Proses Sederhana & Cepat
+      {/* Section 2: 3 Langkah (Matching Figma) */}
+      <section id="cara-kerja" className="bg-white border-y border-slate-100 py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+          {/* Section Header */}
+          <div className="space-y-3">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold tracking-wider">
+              <span>PERJALANANMU DIMULAI DI SINI</span>
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+              Tiga langkah menuju pilihan yang lebih yakin.
             </h2>
-            <h3 className="text-2xl sm:text-3xl font-black text-slate-900">
-              3 Langkah Menemukan Arah Kuliahmu
-            </h3>
+            <p className="text-slate-500 text-sm sm:text-base">
+              Bukan sekadar nama jurusan. Pahami juga alasan di balik pilihanmu.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-base">
-                01
+          {/* 3 Step Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {/* Step 01 */}
+            <div className="p-8 rounded-3xl bg-white border border-slate-200/90 shadow-sm hover:border-indigo-200 hover:shadow-lg hover:-translate-y-1 transition duration-300 space-y-4 relative">
+              <div className="flex items-center justify-between">
+                <div className="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                  <User className="w-5 h-5" />
+                </div>
+                <span className="text-xl font-bold text-slate-300">01</span>
               </div>
-              <h4 className="text-lg font-bold text-slate-900">Kenalan Singkat</h4>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Cukup masukkan nama, NISN, dan kelas/jurusan SMK. Tanpa registrasi rumit yang membuang waktu.
-              </p>
+              <div className="space-y-2">
+                <h3 className="text-base font-bold text-slate-900">Ceritakan tentang dirimu</h3>
+                <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                  Isi data singkat agar perjalanan eksplorasimu bisa didampingi guru BK.
+                </p>
+              </div>
             </div>
 
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-base">
-                02
+            {/* Step 02 */}
+            <div className="p-8 rounded-3xl bg-white border border-slate-200/90 shadow-sm hover:border-indigo-200 hover:shadow-lg hover:-translate-y-1 transition duration-300 space-y-4 relative">
+              <div className="flex items-center justify-between">
+                <div className="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                  <SlidersHorizontal className="w-5 h-5" />
+                </div>
+                <span className="text-xl font-bold text-slate-300">02</span>
               </div>
-              <h4 className="text-lg font-bold text-slate-900">Isi Kuesioner Minat</h4>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Jawab butir pertanyaan santai seputar aktivitas favorit dan kecenderungan kerja menggunakan skala 1–5.
-              </p>
+              <div className="space-y-2">
+                <h3 className="text-base font-bold text-slate-900">Kenali minat & caramu berpikir</h3>
+                <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                  Jawab 30 pernyataan dengan jujur. Tidak ada jawaban benar atau salah.
+                </p>
+              </div>
             </div>
 
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-base">
-                03
+            {/* Step 03 */}
+            <div className="p-8 rounded-3xl bg-white border border-slate-200/90 shadow-sm hover:border-indigo-200 hover:shadow-lg hover:-translate-y-1 transition duration-300 space-y-4 relative">
+              <div className="flex items-center justify-between">
+                <div className="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                  <Compass className="w-5 h-5" />
+                </div>
+                <span className="text-xl font-bold text-slate-300">03</span>
               </div>
-              <h4 className="text-lg font-bold text-slate-900">Rekomendasi & Konseling</h4>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Dapatkan rekomendasi jurusan terbaik, simpan file PDF, dan diskusikan langsung dengan Guru BK sekolah.
-              </p>
+              <div className="space-y-2">
+                <h3 className="text-base font-bold text-slate-900">Temukan pilihan, susun rencana</h3>
+                <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                  Pelajari rekomendasi prodi, persiapan belajar, dan peluang kariermu.
+                </p>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 4 Pilar Fitur Section */}
-      <section className="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-14 space-y-3">
-          <h2 className="text-xs uppercase font-bold tracking-widest text-indigo-600">
-            Fitur Komprehensif
-          </h2>
-          <h3 className="text-3xl font-black text-slate-900">
-            Didesain Khusus untuk Kebutuhan SMKN 4 Padalarang
-          </h3>
-          <p className="text-slate-600 text-base">
-            Menggabungkan metode psikometri ilmiah dengan kebutuhan pendataan nyata unit Bimbingan dan Konseling.
-          </p>
+      {/* Section 3: Manfaat Nyata bagi Siswa (Sesuai Bab I & II Proposal) */}
+      <section id="manfaat" className="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="rounded-[2.5rem] bg-gradient-to-br from-[#EAF6F3] via-[#F2FAF8] to-[#E6F4F1] border border-[#CEEAE4] p-8 sm:p-12 lg:p-16 shadow-sm">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+            {/* Left Column */}
+            <div className="lg:col-span-5 space-y-4">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D6EFE9] text-teal-900 text-xs font-bold tracking-wider">
+                <span>BUKAN HARUS LANGSUNG TAHU SEMUANYA</span>
+              </div>
+              <h2 className="text-3xl sm:text-4xl lg:text-[2.6rem] font-black text-slate-900 leading-tight">
+                Pilihanmu personal.<br />
+                Perjalanannya tidak harus sendirian.
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+                Kamu tidak perlu cemas menentukan masa depan. Platform ini dirancang untuk menjawab keraguan siswa SMK agar bisa memilih langkah kuliah dengan tenang dan percaya diri.
+              </p>
+            </div>
+
+            {/* Right Column: 4 Manfaat Nyata untuk Siswa */}
+            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+              {/* Manfaat 1 */}
+              <div className="p-6 rounded-3xl bg-white/95 backdrop-blur-sm border border-slate-100 shadow-sm hover:shadow-md hover:border-teal-200 transition duration-300 space-y-3">
+                <div className="w-10 h-10 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center">
+                  <Target className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-slate-900 text-base">Bukan Ikut-ikutan Teman</h4>
+                  <p className="text-xs sm:text-sm text-slate-500 leading-relaxed mt-1">
+                    Pilihan jurusan murni dipetakan dari minat dan karakter kerjamu sendiri, bukan karena gengsi atau tren sesaat.
+                  </p>
+                </div>
+              </div>
+
+              {/* Manfaat 2 */}
+              <div className="p-6 rounded-3xl bg-white/95 backdrop-blur-sm border border-slate-100 shadow-sm hover:shadow-md hover:border-teal-200 transition duration-300 space-y-3">
+                <div className="w-10 h-10 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-slate-900 text-base">Cegah Salah Jurusan</h4>
+                  <p className="text-xs sm:text-sm text-slate-500 leading-relaxed mt-1">
+                    Menghindari risiko drop out dengan menemukan prodi kuliah yang selaras dengan bekal keahlian vokasi SMK-mu.
+                  </p>
+                </div>
+              </div>
+
+              {/* Manfaat 3 */}
+              <div className="p-6 rounded-3xl bg-white/95 backdrop-blur-sm border border-slate-100 shadow-sm hover:shadow-md hover:border-teal-200 transition duration-300 space-y-3">
+                <div className="w-10 h-10 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center">
+                  <School className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-slate-900 text-base">Buka Opsi Kampus Luas</h4>
+                  <p className="text-xs sm:text-sm text-slate-500 leading-relaxed mt-1">
+                    Bukan hanya PTN, temukan kampus PTS berkualitas di Jawa Barat yang memiliki peluang beasiswa dan jalur mandiri.
+                  </p>
+                </div>
+              </div>
+
+              {/* Manfaat 4 */}
+              <div className="p-6 rounded-3xl bg-white/95 backdrop-blur-sm border border-slate-100 shadow-sm hover:shadow-md hover:border-teal-200 transition duration-300 space-y-3">
+                <div className="w-10 h-10 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-bold text-slate-900 text-base">Siap Berdiskusi Yakin</h4>
+                  <p className="text-xs sm:text-sm text-slate-500 leading-relaxed mt-1">
+                    Unduh laporan hasil tes resmi (PDF) sebagai bukti dan bahan obrolan terarah bersama orang tua dan Guru BK.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
+      </section>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3 hover:shadow-md transition">
-            <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-              <Award className="w-6 h-6" />
-            </div>
-            <h4 className="font-bold text-slate-900">Mesin Aturan RIASEC</h4>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Penalaran logika aturan matematis yang mengkalkulasi kecocokan minat 6 dimensi dengan kurikulum program studi.
+      {/* Section 4: Bottom CTA Banner (Matching Figma Deep Indigo Card) */}
+      <section className="pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="rounded-[2.5rem] bg-gradient-to-r from-[#1E1B4B] via-[#2A2566] to-[#1E1B4B] p-10 sm:p-14 text-white shadow-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
+          <div className="space-y-3 max-w-xl">
+            <h3 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white leading-tight">
+              Tidak perlu menebak.<br />
+              Mulai kenali arahmu hari ini.
+            </h3>
+            <p className="text-sm sm:text-base text-indigo-200">
+              Satu tes sederhana untuk membuka lebih banyak kemungkinan.
             </p>
           </div>
 
-          <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3 hover:shadow-md transition">
-            <div className="w-12 h-12 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center">
-              <School className="w-6 h-6" />
-            </div>
-            <h4 className="font-bold text-slate-900">Direktori PTN & PTS</h4>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Katalog kampus terakreditasi di Jawa Barat (ITENAS, ITB, UNPAD, Tel-U, POLBAN, dll.) lengkap dengan opsi jalur masuk.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3 hover:shadow-md transition">
-            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <BookOpen className="w-6 h-6" />
-            </div>
-            <h4 className="font-bold text-slate-900">Pusat Edukasi Seleksi</h4>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Panduan gamblang perbedaan SNBP, UTBK-SNBT, Jalur Mandiri, dan beasiswa swasta agar siswa tidak salah strategi.
-            </p>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3 hover:shadow-md transition">
-            <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-              <ShieldCheck className="w-6 h-6" />
-            </div>
-            <h4 className="font-bold text-slate-900">Dasbor & Ekspor Excel</h4>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Memudahkan Guru BK memantau peminatan ratusan siswa dan mengunduh rekapan Excel resmi hanya dengan satu klik.
-            </p>
+          <div className="flex flex-col items-start md:items-end gap-2 shrink-0">
+            <button
+              onClick={() => setModalOpen(true)}
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-bold text-[#1E1B4B] bg-white hover:bg-slate-100 shadow-md transition-all transform hover:-translate-y-0.5 text-sm"
+            >
+              <ArrowRight className="w-4 h-4" />
+              Mulai tes minat gratis
+            </button>
+            <span className="text-[11px] text-indigo-300">
+              Jujur pada diri sendiri. Tanpa tekanan.
+            </span>
           </div>
         </div>
       </section>
@@ -342,7 +398,7 @@ export default function HomePage() {
             <form onSubmit={handleStartTest} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Nama Lengkap Siswa *
+                  Nama Lengkap Siswa 
                 </label>
                 <input
                   type="text"
@@ -357,7 +413,7 @@ export default function HomePage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    NISN / NIS *
+                    NISN / NIS 
                   </label>
                   <input
                     type="text"
@@ -371,13 +427,15 @@ export default function HomePage() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Kelas / Konsentrasi Keahlian *
+                    Kelas / Konsentrasi Keahlian 
                   </label>
                   <select
+                    required
                     value={formData.className}
                     onChange={(e) => setFormData({ ...formData, className: e.target.value })}
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
                   >
+                    <option value="" disabled>-- Pilih Kelas / Keahlian --</option>
                     {classOptions.map((c) => (
                       <option key={c} value={c}>
                         {c}
@@ -390,23 +448,61 @@ export default function HomePage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Asal Sekolah
+                    Asal Sekolah 
                   </label>
                   <input
                     type="text"
-                    readOnly
+                    required
+                    placeholder="Contoh: SMKN 4 Padalarang"
                     value={formData.school}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-600 text-sm cursor-not-allowed"
+                    onChange={(e) => setFormData({ ...formData, school: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Nomor WhatsApp (Opsional)
+                    Tahun Ajaran 
+                  </label>
+                  <select
+                    required
+                    value={formData.academicYear}
+                    onChange={(e) => setFormData({ ...formData, academicYear: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+                  >
+                    <option value="" disabled>-- Pilih Tahun Ajaran --</option>
+                    {academicYearOptions.map((year) => (
+                      <option key={year} value={year}>
+                        {year}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Email Siswa 
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    placeholder="Contoh: nama@gmail.com"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Nomor WhatsApp 
                   </label>
                   <input
                     type="tel"
-                    placeholder="Contoh: 081234567890"
+                    required
+                    placeholder="Contoh: 0812378324192"
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -414,24 +510,37 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="pt-2">
-                <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer">
+              <div className="pt-2 space-y-3">
+                <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={formData.agree}
                     onChange={(e) => setFormData({ ...formData, agree: e.target.checked })}
-                    className="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    className="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-4 h-4 cursor-pointer"
                   />
                   <span>
-                    Saya menyetujui hasil asesmen ini direkam untuk keperluan bimbingan konseling Guru BK SMKN 4 Padalarang.
+                    Saya menyatakan data di atas sudah benar dan menyetujui hasil asesmen digunakan untuk sesi bimbingan bersama Guru BK.
                   </span>
                 </label>
+
+                {/* Banner Hijau Reassurance (Muncul saat diceklis, sesuai Gambar 2) */}
+                {formData.agree && (
+                  <div className="flex items-center gap-2.5 p-3 rounded-2xl bg-[#E8F7F4] border border-[#BCE8DF] text-teal-800 text-xs transition-all duration-300 animate-fadeIn">
+                    <ShieldCheck className="w-4 h-4 text-teal-700 shrink-0" />
+                    <span className="font-medium">Data hanya untukmu dan guru BK sekolahmu, tidak ditampilkan secara publik.</span>
+                  </div>
+                )}
               </div>
 
-              <div className="pt-4">
+              <div className="pt-2">
                 <button
                   type="submit"
-                  className="w-full py-3.5 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-md shadow-indigo-200 transition flex items-center justify-center gap-2"
+                  disabled={!formData.agree || !formData.className || !formData.academicYear}
+                  className={`w-full py-3.5 rounded-2xl font-bold text-white transition-all flex items-center justify-center gap-2 text-sm shadow-md ${
+                    formData.agree && formData.className && formData.academicYear
+                      ? "bg-indigo-600 hover:bg-indigo-700 shadow-indigo-200 cursor-pointer transform hover:-translate-y-0.5"
+                      : "bg-slate-300 text-slate-500 shadow-none cursor-not-allowed opacity-60"
+                  }`}
                 >
                   Lanjutkan ke Kuesioner Minat
                   <ArrowRight className="w-4 h-4" />

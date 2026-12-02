@@ -32,7 +32,7 @@ async function main() {
     },
   });
 
-  // 2. Bank Soal RIASEC SMKN 4 Padalarang (24 butir instrumen)
+  // 2. Bank Soal RIASEC SMKN 4 Padalarang (30 butir instrumen, 5 butir per dimensi)
   const questionsData = [
     // R - REALISTIC (Praktis, Mesin, Perkakas, Fisik, Lapangan)
     {
@@ -55,115 +55,145 @@ async function main() {
       orderNumber: 4,
       text: "Saya menyukai pekerjaan luar ruangan (outdoor) atau lingkungan industri yang menuntut keterampilan teknis fisik.",
     },
+    {
+      category: "R",
+      orderNumber: 5,
+      text: "Saya terampil mengoperasikan perkakas kerja teknik, alat ukur presisi, atau peralatan bengkel untuk memproduksi benda nyata.",
+    },
 
     // I - INVESTIGATIVE (Analitis, Logika, Pemecahan Masalah, Sains, Riset)
     {
       category: "I",
-      orderNumber: 5,
+      orderNumber: 6,
       text: "Saya menikmati mencari pola logis, memecahkan masalah matematika, atau menemukan akar penyebab kode error (debugging).",
     },
     {
       category: "I",
-      orderNumber: 6,
+      orderNumber: 7,
       text: "Saya penasaran memahami bagaimana suatu perangkat lunak, algoritma, atau kecerdasan buatan (AI) dapat bekerja.",
     },
     {
       category: "I",
-      orderNumber: 7,
+      orderNumber: 8,
       text: "Saya suka menganalisis data, grafik statistik, atau melakukan eksperimen untuk membuktikan suatu hipotesis.",
     },
     {
       category: "I",
-      orderNumber: 8,
+      orderNumber: 9,
       text: "Saya lebih tertantang menyelesaikan persoalan rumit yang membutuhkan pemikiran kritis dan konsentrasi mendalam.",
+    },
+    {
+      category: "I",
+      orderNumber: 10,
+      text: "Saya gemar mencari tahu fakta ilmiah, membaca perkembangan riset teknologi mutakhir, dan menyelidiki fenomena baru.",
     },
 
     // A - ARTISTIC (Kreatif, Desain Visual, Estetika, Ekspresi Bebas)
     {
       category: "A",
-      orderNumber: 9,
+      orderNumber: 11,
       text: "Saya senang membuat sketsa visual, ilustrasi digital, desain logo, atau layout antarmuka aplikasi (UI/UX).",
     },
     {
       category: "A",
-      orderNumber: 10,
+      orderNumber: 12,
       text: "Saya memiliki kepekaan terhadap pemilihan warna, tipografi, komposisi audio visual, atau sinematografi video.",
     },
     {
       category: "A",
-      orderNumber: 11,
+      orderNumber: 13,
       text: "Saya lebih menyukai tugas yang memberi kebebasan berkreasi dan inovasi orisinal dibanding tugas yang kaku dengan aturan baku.",
     },
     {
       category: "A",
-      orderNumber: 12,
+      orderNumber: 14,
       text: "Saya tertarik pada bidang multimedia, animasi 2D/3D, fotografi, atau pembuatan konten kreatif.",
+    },
+    {
+      category: "A",
+      orderNumber: 15,
+      text: "Saya senang mengekspresikan gagasan dan imajinasi ke dalam bentuk karya seni, visual grafis, atau tulisan yang unik.",
     },
 
     // S - SOCIAL (Membimbing, Komunikasi, Pelayanan, Mengajar, Empati)
     {
       category: "S",
-      orderNumber: 13,
+      orderNumber: 16,
       text: "Saya merasa puas ketika bisa membantu teman memahami pelajaran yang sulit atau memberikan solusi masalah pribadi.",
     },
     {
       category: "S",
-      orderNumber: 14,
+      orderNumber: 17,
       text: "Saya menikmati kerja kelompok, berdiskusi aktif, dan menjadi jembatan komunikasi antar anggota tim.",
     },
     {
       category: "S",
-      orderNumber: 15,
+      orderNumber: 18,
       text: "Saya peduli dengan isu-isu sosial kemasyarakatan dan terdorong untuk memberikan dampak positif bagi orang lain.",
     },
     {
       category: "S",
-      orderNumber: 16,
+      orderNumber: 19,
       text: "Saya tertarik pada profesi yang banyak berinteraksi dengan manusia, seperti pendidik, konselor, fasilitator, atau pelayanan masyarakat.",
+    },
+    {
+      category: "S",
+      orderNumber: 20,
+      text: "Saya peka terhadap perasaan orang lain dan senang mendengarkan cerita mereka untuk membantu menyelesaikan persoalan bersama.",
     },
 
     // E - ENTERPRISING (Kepemimpinan, Bisnis, Negosiasi, Mempengaruhi, Inisiatif)
     {
       category: "E",
-      orderNumber: 17,
+      orderNumber: 21,
       text: "Saya percaya diri berbicara di depan umum, mempresentasikan ide proyek, atau memimpin jalannya suatu organisasi/kegiatan.",
     },
     {
       category: "E",
-      orderNumber: 18,
+      orderNumber: 22,
       text: "Saya tertarik pada dunia wirausaha (startup), strategi pemasaran digital, dan cara menghasilkan keuntungan bisnis.",
     },
     {
       category: "E",
-      orderNumber: 19,
+      orderNumber: 23,
       text: "Saya senang meyakinkan orang lain terhadap gagasan saya dan mampu bernegosiasi untuk mencapai kesepakatan.",
     },
     {
       category: "E",
-      orderNumber: 20,
+      orderNumber: 24,
       text: "Saya berani mengambil risiko yang terukur demi mencapai target prestasi atau keberhasilan tim yang lebih tinggi.",
+    },
+    {
+      category: "E",
+      orderNumber: 25,
+      text: "Saya senang mengorganisasi kegiatan, mendelegasikan tugas ke rekan tim, dan memotivasi mereka untuk mencapai target besar.",
     },
 
     // C - CONVENTIONAL (Terstruktur, Ketelitian, Tata Kelola Data, Arsip, Regulasi)
     {
       category: "C",
-      orderNumber: 21,
+      orderNumber: 26,
       text: "Saya menyukai pekerjaan yang teratur, memiliki prosedur operasional standar (SOP) jelas, dan rapi secara dokumentasi.",
     },
     {
       category: "C",
-      orderNumber: 22,
+      orderNumber: 27,
       text: "Saya teliti dalam mengelola catatan keuangan, pembukuan jurnal akuntansi, atau tabel data Microsoft Excel.",
     },
     {
       category: "C",
-      orderNumber: 23,
+      orderNumber: 28,
       text: "Saya cermat memeriksa detail informasi agar terhindar dari kekeliruan administrasi atau kepatuhan peraturan.",
     },
     {
       category: "C",
-      orderNumber: 24,
+      orderNumber: 29,
       text: "Saya nyaman bekerja dengan basis data terstruktur, pengarsipan berkas digital, dan sistem manajemen inventaris.",
+    },
+    {
+      category: "C",
+      orderNumber: 30,
+      text: "Saya terbiasa menyusun jadwal kegiatan secara tertib, mematuhi instruksi tertulis, dan menyelesaikan tugas secara sistematis.",
     },
   ];
 
@@ -171,7 +201,12 @@ async function main() {
     const existing = await prisma.question.findFirst({
       where: { orderNumber: q.orderNumber },
     });
-    if (!existing) {
+    if (existing) {
+      await prisma.question.update({
+        where: { id: existing.id },
+        data: { text: q.text, category: q.category },
+      });
+    } else {
       await prisma.question.create({ data: q });
     }
   }

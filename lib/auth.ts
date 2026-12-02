@@ -16,7 +16,7 @@ export async function createSessionToken(payload: UserSession): Promise<string> 
   return await new SignJWT({ ...payload })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("24h")
+    .setExpirationTime("2h")
     .sign(secretKey);
 }
 

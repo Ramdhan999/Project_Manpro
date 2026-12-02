@@ -50,11 +50,11 @@ export async function POST(req: Request) {
       },
     });
 
+    // Session Cookie: tanpa maxAge agar otomatis terhapus saat browser ditutup
     response.cookies.set("arah_bk_session", token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      maxAge: 60 * 60 * 24, // 24 jam
       path: "/",
     });
 
