@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import * as bcrypt from "bcryptjs";
+import { encryptPII, isEncryptedValue } from "../lib/crypto";
 
 const prisma = new PrismaClient();
 
@@ -12,23 +13,39 @@ async function main() {
 
   await prisma.userBK.upsert({
     where: { email: "nenda@smkn4padalarang.sch.id" },
-    update: {},
+    update: {
+      role: "koordinator_bk",
+      school: "SMKN 4 Padalarang",
+      assignedGrades: "X,XI,XII",
+      isActive: true,
+    },
     create: {
       name: "Ibu Nenda, S.Pd.",
       email: "nenda@smkn4padalarang.sch.id",
       password: hashedPasswordNenda,
       role: "koordinator_bk",
+      school: "SMKN 4 Padalarang",
+      assignedGrades: "X,XI,XII",
+      isActive: true,
     },
   });
 
   await prisma.userBK.upsert({
     where: { email: "bk@smkn4padalarang.sch.id" },
-    update: {},
+    update: {
+      role: "guru_bk",
+      school: "SMKN 4 Padalarang",
+      assignedGrades: "XII",
+      isActive: true,
+    },
     create: {
       name: "Tim Konseling BK SMKN 4",
       email: "bk@smkn4padalarang.sch.id",
       password: hashedPasswordTimBK,
       role: "guru_bk",
+      school: "SMKN 4 Padalarang",
+      assignedGrades: "XII",
+      isActive: true,
     },
   });
 
@@ -688,7 +705,75 @@ async function main() {
     }
   }
 
-  console.log("Seeding arah database selesai dengan sukses!");
+  // 6. Data Edukasi Awal (Mitos vs Fakta & Info Seleksi)
+  const existingEduCount = await prisma.educationItem.count();
+  if (existingEduCount === 0) {
+    await prisma.educationItem.createMany({
+      data: [
+        {
+          type: "MITOS_FAKTA",
+          title: "Siswa SMK kalah saing dengan SMA saat mendaftar PTN.",
+          subtitle: "Fakta Seleksi Nasional",
+          content:
+            "Sejak transformasi seleksi nasional, materi UTBK menguji penalaran umum (TPS) bukan tes mata pelajaran SMA murni. Di jalur SNBP vokasi dan SNBT, siswa SMK memiliki hak setara.",
+        },
+        {
+          type: "MITOS_FAKTA",
+          title: "Kuliah di Perguruan Tinggi Swasta (PTS) selalu sangat mahal.",
+          subtitle: "Fakta Biaya & Beasiswa",
+          content:
+            "Banyak kampus swasta berkualitas (seperti ITENAS Bandung, Tel-U) menyediakan beasiswa prestasi rapor, beasiswa hafidz, beasiswa atlet, dan kuota KIP Kuliah PTS penuh 100%.",
+        },
+        {
+          type: "MITOS_FAKTA",
+          title: "Anak SMK hanya bisa memilih jurusan teknik.",
+          subtitle: "Fakta Lintas Minat",
+          content:
+            "Siswa SMK bebas memilih jurusan apapun sesuai bakat sejatinya, baik rumpun Saintek (Informatika, Elektro) maupun Soshum (Manajemen, DKV, Akuntansi).",
+        },
+        {
+          type: "INFO_BEASISWA",
+          title: "KIP Kuliah Merdeka 2026 (PTN & PTS Terakreditasi)",
+          subtitle: "Bantuan Pendidikan Pemerintah",
+          content:
+            "Membebaskan biaya pendaftaran seleksi, uang kuliah (UKT/SPP) hingga lulus, serta memberikan bantuan biaya hidup bulanan bagi siswa kelas XII yang memenuhi syarat ekonomi & akademik.",
+        },
+      ],
+    });
+  }
+
+  // Enkripsi AES-256-GCM at-rest untuk PII siswa & catatan konseling yang masih plaintext
+  const allStudents = await prisma.student.findMany();
+  for (const st of allStudents) {
+    const needEmail = st.email && !isEncryptedValue(st.email);
+    const needPhone = st.phone && !isEncryptedValue(st.phone);
+    if (needEmail || needPhone) {
+      await prisma.student.update({
+        where: { id: st.id },
+        data: {
+          ...(needEmail ? { email: encryptPII(st.email) } : {}),
+          ...(needPhone ? { phone: encryptPII(st.phone) } : {}),
+        },
+      });
+    }
+  }
+
+  const allSessions = await prisma.assessmentSession.findMany();
+  for (const sess of allSessions) {
+    const needNotes = sess.counselingNotes && !isEncryptedValue(sess.counselingNotes);
+    const needReq = sess.counselingRequestNote && !isEncryptedValue(sess.counselingRequestNote);
+    if (needNotes || needReq) {
+      await prisma.assessmentSession.update({
+        where: { id: sess.id },
+        data: {
+          ...(needNotes ? { counselingNotes: encryptPII(sess.counselingNotes) } : {}),
+          ...(needReq ? { counselingRequestNote: encryptPII(sess.counselingRequestNote) } : {}),
+        },
+      });
+    }
+  }
+
+  console.log("Seeding arah database & migrasi enkripsi PII selesai dengan sukses!");
 }
 
 main()

@@ -1,18 +1,18 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from "next/link";
 import {
   Search,
   BookOpen,
   Briefcase,
   School,
-  ArrowRight,
   Filter,
-  Check,
   Scale,
   X,
-  Compass,
+  Plus,
+  Pencil,
+  Trash2,
+  ShieldCheck,
 } from "lucide-react";
 
 interface CampusSimple {
@@ -40,15 +40,45 @@ interface MajorData {
   campuses: CampusSimple[];
 }
 
+const RIASEC_OPTIONS = [
+  { key: "R", label: "R - Realistik" },
+  { key: "I", label: "I - Investigatif" },
+  { key: "A", label: "A - Artistik" },
+  { key: "S", label: "S - Sosial" },
+  { key: "E", label: "E - Enterprising" },
+  { key: "C", label: "C - Konvensional" },
+];
+
 export default function JurusanPage() {
   const [majors, setMajors] = useState<MajorData[]>([]);
+  const [allCampuses, setAllCampuses] = useState<CampusSimple[]>([]);
+  const [isBK, setIsBK] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("Semua");
   const [compareList, setCompareList] = useState<MajorData[]>([]);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
 
-  useEffect(() => {
+  // Admin BK Modal State
+  const [majorModalOpen, setMajorModalOpen] = useState(false);
+  const [editingMajor, setEditingMajor] = useState<MajorData | null>(null);
+  const [mCode, setMCode] = useState("");
+  const [mName, setMName] = useState("");
+  const [mDegree, setMDegree] = useState("S1");
+  const [mCategory, setMCategory] = useState("Saintek");
+  const [mRiasecPrimary, setMRiasecPrimary] = useState("I");
+  const [mRiasecSecondary, setMRiasecSecondary] = useState("R");
+  const [mDescription, setMDescription] = useState("");
+  const [mMatchReasons, setMMatchReasons] = useState("");
+  const [mPassingTip, setMPassingTip] = useState("");
+  const [mCoreSubjects, setMCoreSubjects] = useState("");
+  const [mCareerProspects, setMCareerProspects] = useState("");
+  const [mCampusIds, setMCampusIds] = useState<number[]>([]);
+  const [mSaving, setMSaving] = useState(false);
+  const [mError, setMError] = useState("");
+
+  const loadMajors = () => {
+    setLoading(true);
     fetch("/api/majors")
       .then((res) => res.json())
       .then((res) => {
@@ -58,9 +88,27 @@ export default function JurusanPage() {
       })
       .catch((err) => console.error(err))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadMajors();
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.authenticated && d.user?.role === "koordinator_bk") {
+          setIsBK(true);
+          fetch("/api/campuses")
+            .then((cr) => cr.json())
+            .then((cd) => {
+              if (cd.success && cd.data) setAllCampuses(cd.data);
+            })
+            .catch(() => {});
+        }
+      })
+      .catch(() => {});
   }, []);
 
-  const categories = ["Semua", "Saintek", "Soshum"];
+  const categories = ["Semua", "Saintek", "Soshum", "Vokasi/Terapan"];
 
   const filteredMajors = majors.filter((m) => {
     const matchesCategory =
@@ -84,26 +132,134 @@ export default function JurusanPage() {
     }
   };
 
+  const openAddModal = () => {
+    setEditingMajor(null);
+    setMCode("");
+    setMName("");
+    setMDegree("S1");
+    setMCategory("Saintek");
+    setMRiasecPrimary("I");
+    setMRiasecSecondary("R");
+    setMDescription("");
+    setMMatchReasons("");
+    setMPassingTip("");
+    setMCoreSubjects("");
+    setMCareerProspects("");
+    setMCampusIds([]);
+    setMError("");
+    setMajorModalOpen(true);
+  };
+
+  const openEditModal = (m: MajorData) => {
+    setEditingMajor(m);
+    setMCode(m.code);
+    setMName(m.name);
+    setMDegree(m.degree);
+    setMCategory(m.category);
+    setMRiasecPrimary(m.riasecPrimary);
+    setMRiasecSecondary(m.riasecSecondary || "");
+    setMDescription(m.description);
+    setMMatchReasons(m.matchReasons);
+    setMPassingTip(m.passingGradeTip || "");
+    setMCoreSubjects(m.coreSubjects.join(", "));
+    setMCareerProspects(m.careerProspects.join(", "));
+    setMCampusIds(m.campuses.map((c) => c.id));
+    setMError("");
+    setMajorModalOpen(true);
+  };
+
+  const toggleCampus = (id: number) => {
+    setMCampusIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleSaveMajor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMSaving(true);
+    setMError("");
+    try {
+      const endpoint = editingMajor
+        ? `/api/bk/majors/${editingMajor.id}`
+        : "/api/bk/majors";
+      const method = editingMajor ? "PUT" : "POST";
+
+      const res = await fetch(endpoint, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: mCode,
+          name: mName,
+          degree: mDegree,
+          category: mCategory,
+          riasecPrimary: mRiasecPrimary,
+          riasecSecondary: mRiasecSecondary,
+          description: mDescription,
+          matchReasons: mMatchReasons,
+          passingGradeTip: mPassingTip,
+          coreSubjects: mCoreSubjects.split(",").map((s) => s.trim()).filter(Boolean),
+          careerProspects: mCareerProspects.split(",").map((s) => s.trim()).filter(Boolean),
+          campusIds: mCampusIds,
+        }),
+      });
+      const result = await res.json();
+      if (res.ok && result.success) {
+        setMajorModalOpen(false);
+        loadMajors();
+      } else {
+        setMError(result.error || "Gagal menyimpan program studi.");
+      }
+    } catch {
+      setMError("Gagal menghubungi server.");
+    } finally {
+      setMSaving(false);
+    }
+  };
+
+  const handleDeleteMajor = async (m: MajorData) => {
+    if (!window.confirm(`Hapus program studi "${m.name}" (${m.code})?`)) return;
+    const res = await fetch(`/api/bk/majors/${m.id}`, { method: "DELETE" });
+    if (res.ok) loadMajors();
+    else alert("Gagal menghapus program studi.");
+  };
+
   return (
     <div className="min-h-screen bg-slate-50/60 py-10 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto space-y-8">
         {/* Header */}
-        <div className="space-y-3">
-          <span className="text-xs font-bold uppercase tracking-widest text-indigo-600">
-            Eksplorasi Program Studi
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
-            Temukan jurusan yang searah.
-          </h1>
-          <p className="text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
-            Kenali profil keilmuan, mata kuliah yang akan dipelajari, prospek karir masa depan,
-            dan daftar perguruan tinggi penyelenggara di Jawa Barat & sekitarnya.
-          </p>
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="space-y-3">
+            <span className="text-xs font-bold uppercase tracking-widest text-indigo-600">
+              Eksplorasi Program Studi
+            </span>
+            <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+              Temukan jurusan yang searah.
+            </h1>
+            <p className="text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
+              Kenali profil keilmuan, mata kuliah yang akan dipelajari, prospek karir masa depan,
+              dan daftar perguruan tinggi penyelenggara di Jawa Barat & sekitarnya.
+            </p>
+          </div>
+
+          {isBK && (
+            <div className="flex flex-col sm:items-end gap-2 shrink-0">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-700 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-200 w-fit">
+                <ShieldCheck className="w-3.5 h-3.5" /> Mode Admin Guru BK
+              </span>
+              <button
+                type="button"
+                onClick={openAddModal}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-indigo-600 hover:bg-indigo-700 shadow-md shadow-indigo-200 transition"
+              >
+                <Plus className="w-4 h-4" />
+                Tambah Program Studi
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Search & Filter Bar */}
         <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row gap-4 items-center justify-between">
-          {/* Search Input */}
           <div className="relative w-full sm:w-96">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -115,7 +271,6 @@ export default function JurusanPage() {
             />
           </div>
 
-          {/* Category Filter Pills */}
           <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
             <Filter className="w-4 h-4 text-slate-400 mr-1 hidden sm:inline" />
             {categories.map((cat) => (
@@ -188,7 +343,7 @@ export default function JurusanPage() {
                 >
                   <div className="space-y-4">
                     {/* Top tags */}
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
                           {major.degree} • {major.category}
@@ -198,17 +353,19 @@ export default function JurusanPage() {
                         </span>
                       </div>
 
-                      <button
-                        onClick={() => toggleCompare(major)}
-                        className={`text-xs font-semibold px-3 py-1 rounded-xl border transition flex items-center gap-1.5 ${
-                          isCompared
-                            ? "border-indigo-600 bg-indigo-600 text-white"
-                            : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                        }`}
-                      >
-                        <Scale className="w-3.5 h-3.5" />
-                        {isCompared ? "Dipilih" : "+ Bandingkan"}
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => toggleCompare(major)}
+                          className={`text-xs font-semibold px-3 py-1 rounded-xl border transition flex items-center gap-1.5 ${
+                            isCompared
+                              ? "border-indigo-600 bg-indigo-600 text-white"
+                              : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                          }`}
+                        >
+                          <Scale className="w-3.5 h-3.5" />
+                          {isCompared ? "Dipilih" : "+ Bandingkan"}
+                        </button>
+                      </div>
                     </div>
 
                     {/* Title */}
@@ -254,15 +411,38 @@ export default function JurusanPage() {
                     </div>
                   </div>
 
-                  {/* Campuses Footer */}
-                  <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                    <span className="flex items-center gap-1">
-                      <School className="w-3.5 h-3.5 text-slate-400" />
-                      {major.campuses.length} Kampus Rekomendasi
-                    </span>
-                    <span className="text-[11px] text-indigo-600 font-semibold truncate max-w-[200px]">
-                      {major.campuses.map((c) => c.shortName).join(", ")}
-                    </span>
+                  {/* Campuses Footer & Admin Controls */}
+                  <div className="pt-4 border-t border-slate-100 space-y-3">
+                    <div className="flex items-center justify-between text-xs text-slate-500">
+                      <span className="flex items-center gap-1">
+                        <School className="w-3.5 h-3.5 text-slate-400" />
+                        {major.campuses.length} Kampus Rekomendasi
+                      </span>
+                      <span className="text-[11px] text-indigo-600 font-semibold truncate max-w-[200px]">
+                        {major.campuses.map((c) => c.shortName).join(", ")}
+                      </span>
+                    </div>
+
+                    {isBK && (
+                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100/80">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(major)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          Edit Prodi
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMajor(major)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 transition"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Hapus
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               );
@@ -287,8 +467,7 @@ export default function JurusanPage() {
                 </button>
               </div>
 
-              {/* Comparison Side-by-Side Grid */}
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {compareList.map((c) => (
                   <div key={c.id} className="space-y-4 p-4 rounded-2xl bg-slate-50 border border-slate-200">
                     <div>
@@ -339,6 +518,226 @@ export default function JurusanPage() {
                   Tutup Perbandingan
                 </button>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* MODAL ADMIN BK: TAMBAH / EDIT PROGRAM STUDI */}
+        {isBK && majorModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
+            <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-2xl w-full shadow-2xl border border-slate-100 space-y-5 max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 className="text-lg font-black text-slate-900">
+                  {editingMajor ? `Edit Jurusan: ${editingMajor.name}` : "Tambah Program Studi Baru"}
+                </h3>
+                <button
+                  onClick={() => setMajorModalOpen(false)}
+                  className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {mError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                  {mError}
+                </div>
+              )}
+
+              <form onSubmit={handleSaveMajor} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Kode Prodi *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: TI / BD"
+                      value={mCode}
+                      onChange={(e) => setMCode(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm uppercase"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Nama Program Studi *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: Bisnis Digital"
+                      value={mName}
+                      onChange={(e) => setMName(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Jenjang</label>
+                    <select
+                      value={mDegree}
+                      onChange={(e) => setMDegree(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                    >
+                      <option value="S1">S1</option>
+                      <option value="D4">D4 (Sarjana Terapan)</option>
+                      <option value="D3">D3</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Rumpun</label>
+                    <select
+                      value={mCategory}
+                      onChange={(e) => setMCategory(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                    >
+                      <option value="Saintek">Saintek</option>
+                      <option value="Soshum">Soshum</option>
+                      <option value="Vokasi/Terapan">Vokasi/Terapan</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">RIASEC 1 *</label>
+                    <select
+                      value={mRiasecPrimary}
+                      onChange={(e) => setMRiasecPrimary(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                    >
+                      {RIASEC_OPTIONS.map((r) => (
+                        <option key={r.key} value={r.key}>
+                          {r.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">RIASEC 2</label>
+                    <select
+                      value={mRiasecSecondary}
+                      onChange={(e) => setMRiasecSecondary(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                    >
+                      <option value="">(Tidak Ada)</option>
+                      {RIASEC_OPTIONS.map((r) => (
+                        <option key={r.key} value={r.key}>
+                          {r.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Gambaran Umum Program Studi *
+                  </label>
+                  <textarea
+                    rows={2}
+                    required
+                    value={mDescription}
+                    onChange={(e) => setMDescription(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Alasan Kecocokan
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={mMatchReasons}
+                    onChange={(e) => setMMatchReasons(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Mata Kuliah Contoh (pisahkan koma)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Algoritma, Basis Data..."
+                      value={mCoreSubjects}
+                      onChange={(e) => setMCoreSubjects(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Peluang Karier (pisahkan koma)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Software Engineer, Product Manager..."
+                      value={mCareerProspects}
+                      onChange={(e) => setMCareerProspects(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Tips Peluang / Passing Grade
+                  </label>
+                  <input
+                    type="text"
+                    value={mPassingTip}
+                    onChange={(e) => setMPassingTip(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs"
+                  />
+                </div>
+
+                {allCampuses.length > 0 && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Kampus Penyelenggara
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {allCampuses.map((c) => {
+                        const checked = mCampusIds.includes(c.id);
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => toggleCampus(c.id)}
+                            className={`px-3 py-1 rounded-full text-xs font-semibold border transition ${
+                              checked
+                                ? "bg-indigo-600 text-white border-indigo-600"
+                                : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                            }`}
+                          >
+                            {c.shortName}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setMajorModalOpen(false)}
+                    className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={mSaving}
+                    className="flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 transition disabled:opacity-50"
+                  >
+                    {mSaving ? "Menyimpan..." : "Simpan Program Studi"}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}

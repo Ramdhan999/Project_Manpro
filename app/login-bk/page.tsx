@@ -1,16 +1,32 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Compass, Lock, Mail, ArrowRight, AlertCircle } from "lucide-react";
+import {
+  Compass,
+  Lock,
+  Mail,
+  ArrowRight,
+  ArrowLeft,
+  AlertCircle,
+  KeyRound,
+  ShieldCheck,
+} from "lucide-react";
 
-export default function LoginBKPage() {
+function LoginBKContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryError = searchParams.get("error") || "";
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState("");
+  const [errorMsg, setErrorMsg] = useState(queryError);
+
+  useEffect(() => {
+    if (queryError) setErrorMsg(queryError);
+  }, [queryError]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,7 +46,7 @@ export default function LoginBKPage() {
       } else {
         setErrorMsg(data.error || "Email atau kata sandi tidak valid.");
       }
-    } catch (err) {
+    } catch {
       setErrorMsg("Koneksi ke server gagal.");
     } finally {
       setLoading(false);
@@ -38,8 +54,19 @@ export default function LoginBKPage() {
   };
 
   return (
-    <div className="min-h-[85vh] flex items-center justify-center p-4">
-      <div className="w-full max-w-md space-y-6">
+    <div className="min-h-[calc(100vh-5.5rem)] flex flex-col justify-between p-4 sm:p-6 lg:p-8">
+      {/* Tombol Kembali di Kiri Atas */}
+      <div className="max-w-7xl w-full mx-auto">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:text-indigo-700 bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 shadow-xs transition"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Kembali ke Beranda
+        </Link>
+      </div>
+
+      <div className="w-full max-w-md mx-auto my-auto py-8 space-y-6">
         {/* Brand Header */}
         <div className="text-center space-y-2">
           <Link href="/" className="inline-flex items-center gap-2 group">
@@ -50,7 +77,7 @@ export default function LoginBKPage() {
           </Link>
           <h2 className="text-2xl font-black text-slate-900">Portal Guru BK SMKN 4</h2>
           <p className="text-xs text-slate-500">
-            Masuk untuk memantau rekapitulasi minat siswa dan mengunduh berkas Excel resmi.
+            Masuk untuk memantau rekapitulasi minat siswa, pendampingan konseling, dan audit sistem.
           </p>
         </div>
 
@@ -62,6 +89,33 @@ export default function LoginBKPage() {
               <span>{errorMsg}</span>
             </div>
           )}
+
+          {/* OAuth 2.0 + OIDC Buttons */}
+          <div className="space-y-2.5">
+            <a
+              href="/api/auth/oidc/login"
+              className="w-full py-3 px-4 rounded-xl font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition flex items-center justify-center gap-2 text-xs sm:text-sm"
+            >
+              <KeyRound className="w-4 h-4" />
+              Masuk via SSO OIDC SMKN 4 (OAuth 2.0 + PKCE)
+            </a>
+
+            <a
+              href="/api/auth/google/login"
+              className="w-full py-2.5 px-4 rounded-xl font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 transition flex items-center justify-center gap-2 text-xs"
+            >
+              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+              Masuk dengan Google OAuth 2.0 / OIDC
+            </a>
+          </div>
+
+          <div className="relative flex py-1 items-center">
+            <div className="flex-grow border-t border-slate-200" />
+            <span className="flex-shrink mx-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+              atau kredensial langsung
+            </span>
+            <div className="flex-grow border-t border-slate-200" />
+          </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
@@ -118,9 +172,23 @@ export default function LoginBKPage() {
         </div>
 
         <div className="text-center text-xs text-slate-400">
-          Akses tertutup khusus pengelola BK SMKN 4 Padalarang.
+          Dilindungi Rate Limit, RBAC/ABAC, AES-256-GCM PII &amp; Audit Trail.
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginBKPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center text-sm text-slate-500">
+          Memuat Portal Login BK...
+        </div>
+      }
+    >
+      <LoginBKContent />
+    </Suspense>
   );
 }

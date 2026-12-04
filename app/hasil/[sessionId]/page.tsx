@@ -28,6 +28,7 @@ import {
   MessageSquare,
   ExternalLink,
   ChevronRight,
+  ArrowRight,
   X,
   FileText,
 } from "lucide-react";
@@ -95,6 +96,15 @@ interface AssessmentDetail {
     careerTendencies: string[];
   };
   recommendations: RecommendationItem[];
+  counseling?: {
+    status: string;
+    topic: string | null;
+    preferredTime: string | null;
+    requestNote: string | null;
+    schedule: string | null;
+    notes: string | null;
+    updatedAt: string | null;
+  };
 }
 
 const RIASEC_CATALOG = [
@@ -239,6 +249,12 @@ export default function HasilAsesmenPage() {
   const [errorMsg, setErrorMsg] = useState("");
   const [counselingModal, setCounselingModal] = useState(false);
   const [campusModalMajor, setCampusModalMajor] = useState<MajorItem | null>(null);
+  const [reqTopic, setReqTopic] = useState("Memantapkan pilihan program studi");
+  const [reqPreferredTime, setReqPreferredTime] = useState("");
+  const [reqNote, setReqNote] = useState("");
+  const [reqSubmitting, setReqSubmitting] = useState(false);
+  const [reqErrorMsg, setReqErrorMsg] = useState("");
+  const [reqSuccessMsg, setReqSuccessMsg] = useState("");
 
   useEffect(() => {
     if (!sessionId) return;
@@ -247,12 +263,19 @@ export default function HasilAsesmenPage() {
       .then((res) => {
         if (res.success && res.data) {
           setData(res.data);
+          if (res.data.counseling?.topic) setReqTopic(res.data.counseling.topic);
+          if (res.data.counseling?.preferredTime) setReqPreferredTime(res.data.counseling.preferredTime);
+          if (res.data.counseling?.requestNote) setReqNote(res.data.counseling.requestNote);
+          try {
+            localStorage.setItem("arah_last_session_id", sessionId);
+          } catch {}
           // Sinkronkan identitas siswa untuk Navbar
           window.dispatchEvent(
             new CustomEvent("arah_student_updated", {
               detail: {
                 name: res.data.student?.name,
                 className: res.data.student?.className,
+                sessionId,
               },
             })
           );
@@ -269,6 +292,47 @@ export default function HasilAsesmenPage() {
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleSubmitCounseling = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setReqSubmitting(true);
+    setReqErrorMsg("");
+    setReqSuccessMsg("");
+
+    try {
+      const res = await fetch(`/api/assessment/${sessionId}/counseling`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic: reqTopic,
+          preferredTime: reqPreferredTime,
+          requestNote: reqNote,
+        }),
+      });
+      const result = await res.json();
+      if (res.ok && result.success) {
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                counseling: result.counseling,
+              }
+            : prev
+        );
+        setReqSuccessMsg("Pengajuan pendampingan terkirim! Guru BK akan melihat permintaanmu di dasbor.");
+        setTimeout(() => {
+          setCounselingModal(false);
+          setReqSuccessMsg("");
+        }, 1200);
+      } else {
+        setReqErrorMsg(result.error || "Gagal mengirim pengajuan pendampingan.");
+      }
+    } catch {
+      setReqErrorMsg("Koneksi ke server bermasalah.");
+    } finally {
+      setReqSubmitting(false);
+    }
   };
 
   const getInitials = (nameStr: string) => {
@@ -292,20 +356,34 @@ export default function HasilAsesmenPage() {
   }
 
   if (errorMsg || !data) {
+    const isAccessDenied =
+      errorMsg.includes("IDOR") || errorMsg.includes("Akses ditolak");
     return (
       <div className="min-h-[60vh] flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-white p-8 rounded-3xl border border-slate-200 text-center space-y-4">
           <AlertCircle className="w-12 h-12 text-rose-500 mx-auto" />
-          <h3 className="text-xl font-bold text-slate-900">Hasil Tidak Ditemukan</h3>
+          <h3 className="text-xl font-bold text-slate-900">
+            {isAccessDenied ? "Akses Hasil Dilindungi" : "Hasil Tidak Ditemukan"}
+          </h3>
           <p className="text-sm text-slate-500">
             {errorMsg || "Sesi asesmen tidak valid atau telah kedaluwarsa."}
           </p>
-          <Link
-            href="/"
-            className="inline-flex px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700"
-          >
-            Kembali ke Beranda
-          </Link>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+            <Link
+              href="/"
+              className="inline-flex px-6 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700"
+            >
+              Kembali ke Beranda
+            </Link>
+            {isAccessDenied && (
+              <Link
+                href="/login-bk"
+                className="inline-flex px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm hover:bg-slate-200"
+              >
+                Masuk Guru BK
+              </Link>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -573,14 +651,16 @@ export default function HasilAsesmenPage() {
 
         {/* 4. REKOMENDASI PROGRAM STUDI (3 KOLOM SEJAJAR) */}
         <section id="rekomendasi" className="space-y-5">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Rekomendasi program studi
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Pemetaan memadukan kecocokan minat, materi peluang, dan profil kejuruan{" "}
-              <span className="font-semibold text-slate-700">{student.className}</span>.
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                Rekomendasi program studi
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                Pemetaan memadukan kecocokan minat, materi peluang, dan profil kejuruan{" "}
+                <span className="font-semibold text-slate-700">{student.className}</span>.
+              </p>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
@@ -647,7 +727,7 @@ export default function HasilAsesmenPage() {
                           {rec.major.name}
                         </h3>
                         <p className="text-xs text-slate-400 font-medium mt-0.5">
-                          {prep.subtitle} · {rec.major.degree}
+                          {prep.subtitle}
                         </p>
                       </div>
                       <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
@@ -722,13 +802,22 @@ export default function HasilAsesmenPage() {
 
         {/* 5. EKSPLORASI LEBIH LANJUT (3 KOLOM) */}
         <section id="eksplorasi" className="space-y-5">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Eksplorasi lebih lanjut
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Pelajari detail prodi, kampus penyelenggara, dan panduan seleksi sebelum memutuskan pilihan.
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                Eksplorasi lebih lanjut
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                Pelajari detail prodi, kampus penyelenggara, dan panduan seleksi sebelum memutuskan pilihan.
+              </p>
+            </div>
+            <Link
+              href="/jurusan"
+              className="no-print inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 shrink-0"
+            >
+              Eksplorasi semua jurusan
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
@@ -805,13 +894,13 @@ export default function HasilAsesmenPage() {
                       <Building2 className="w-3.5 h-3.5 text-slate-500" />
                       Cek kampus & akreditasi
                     </button>
-                    <a
-                      href="#panduan-seleksi"
+                    <Link
+                      href="/edukasi"
                       className="flex items-center justify-center gap-1.5 text-[11px] font-medium text-slate-500 hover:text-indigo-600 transition"
                     >
                       <Info className="w-3.5 h-3.5" />
                       <span>Panduan seleksi SNPMB</span>
-                    </a>
+                    </Link>
                   </div>
                 </div>
               );
@@ -824,9 +913,18 @@ export default function HasilAsesmenPage() {
           id="panduan-seleksi"
           className="bg-white rounded-3xl p-6 sm:p-8 shadow-xs border border-slate-200/90 space-y-6"
         >
-          <h2 className="text-lg sm:text-xl font-black text-slate-900">
-            Panduan memilih jalur seleksi
-          </h2>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h2 className="text-lg sm:text-xl font-black text-slate-900">
+              Panduan memilih jalur seleksi
+            </h2>
+            <Link
+              href="/edukasi"
+              className="no-print inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 shrink-0"
+            >
+              Buka Pusat Edukasi Seleksi
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {/* SNBP */}
@@ -897,27 +995,104 @@ export default function HasilAsesmenPage() {
           </div>
         </section>
 
-        {/* 7. JADIKAN HASIL INI LANGKAH NYATA (CTA BANNER MINT) */}
-        <section className="no-print bg-emerald-50/80 border border-emerald-200/80 rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-3">
-            <h2 className="text-lg sm:text-xl font-black text-slate-900">
-              Jadikan hasil ini langkah nyata.
-            </h2>
-            <ol className="space-y-1.5 text-xs sm:text-sm text-slate-600 list-decimal list-inside">
-              <li>Pelajari kurikulum prodi dari kampus tujuan.</li>
-              <li>Bandingkan dengan minat, nilai rapor, dan realitasmu.</li>
-              <li>Diskusikan pilihan dan persiapan bersama guru BK.</li>
-            </ol>
+        {/* 7. JADIKAN HASIL INI LANGKAH NYATA & PENGAJUAN PENDAMPINGAN GURU BK */}
+        <section className="no-print bg-emerald-50/80 border border-emerald-200/80 rounded-3xl p-6 sm:p-8 space-y-5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-3">
+              <h2 className="text-lg sm:text-xl font-black text-slate-900">
+                Jadikan hasil ini langkah nyata.
+              </h2>
+              <ol className="space-y-1.5 text-xs sm:text-sm text-slate-600 list-decimal list-inside">
+                <li>Pelajari kurikulum prodi dari kampus tujuan.</li>
+                <li>Bandingkan dengan minat, nilai rapor, dan realitasmu.</li>
+                <li>Ajukan pendampingan jika kamu ingin berdiskusi langsung dengan Ibu Nenda / Guru BK.</li>
+              </ol>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 shrink-0 self-start md:self-center">
+              <Link
+                href="/kampus"
+                className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-xs sm:text-sm text-emerald-800 bg-white/80 hover:bg-white border border-emerald-200 transition"
+              >
+                <School className="w-4 h-4 text-emerald-600" />
+                Direktori Kampus
+              </Link>
+              <button
+                type="button"
+                onClick={() => setCounselingModal(true)}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-xs sm:text-sm text-white bg-indigo-600 hover:bg-indigo-700 shadow-md shadow-indigo-200 transition"
+              >
+                <MessageSquare className="w-4 h-4" />
+                {data.counseling && data.counseling.status !== "BELUM_AJUKAN"
+                  ? "Kelola Pengajuan Pendampingan"
+                  : "Ajukan Pendampingan BK"}
+              </button>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setCounselingModal(true)}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-xs sm:text-sm text-slate-800 bg-white hover:bg-slate-50 border border-slate-200 shadow-sm transition shrink-0 self-start md:self-center"
-          >
-            <MessageSquare className="w-4 h-4 text-emerald-600" />
-            Diskusikan dengan BK
-          </button>
+          {/* Status Pendampingan Siswa (Tampil jika siswa sudah mengajukan / terjadwal / selesai) */}
+          {data.counseling && data.counseling.status !== "BELUM_AJUKAN" && (
+            <div className="bg-white rounded-2xl p-5 border border-emerald-200/80 shadow-xs space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                  <UserCheck className="w-4 h-4 text-indigo-600" />
+                  Status Pendampingan Guru BK
+                </span>
+                <span
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold ${
+                    data.counseling.status === "SELESAI"
+                      ? "bg-emerald-100 text-emerald-800"
+                      : data.counseling.status === "TERJADWAL"
+                      ? "bg-indigo-100 text-indigo-800"
+                      : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  {data.counseling.status === "SELESAI"
+                    ? "Sudah Didampingi BK"
+                    : data.counseling.status === "TERJADWAL"
+                    ? "Terjadwal Konseling"
+                    : "Menunggu Konfirmasi Guru BK"}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-600 pt-1">
+                {data.counseling.topic && (
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                    <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                      Topik Pilihanmu
+                    </span>
+                    <p className="font-semibold text-slate-800 mt-0.5">{data.counseling.topic}</p>
+                    {data.counseling.preferredTime && (
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        Preferensi waktu: {data.counseling.preferredTime}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {data.counseling.schedule && (
+                  <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-100">
+                    <span className="text-[10px] font-bold uppercase text-indigo-500 block">
+                      Jadwal dari Guru BK
+                    </span>
+                    <p className="font-bold text-indigo-950 mt-0.5">{data.counseling.schedule}</p>
+                    <p className="text-[11px] text-indigo-700 mt-0.5">
+                      Lokasi: Ruang BK SMKN 4 Padalarang
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {data.counseling.notes && (
+                <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-100 text-xs text-emerald-950">
+                  <span className="text-[10px] font-bold uppercase text-emerald-700 block mb-1">
+                    Catatan & Arahan Guru BK
+                  </span>
+                  <p className="leading-relaxed">{data.counseling.notes}</p>
+                </div>
+              )}
+            </div>
+          )}
         </section>
 
         {/* 8. BOTTOM EXPLORATION DISCLAIMER */}
@@ -1005,13 +1180,23 @@ export default function HasilAsesmenPage() {
           </div>
         )}
 
-        {/* MODAL: DISKUSI KONSELING BK */}
+        {/* MODAL: AJUKAN PENDAMPINGAN / KONSELING BK */}
         {counselingModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs no-print animate-fadeIn">
-            <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-slate-100 space-y-5">
+            <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl border border-slate-100 space-y-5 max-h-[90vh] overflow-y-auto">
               <div className="flex items-start justify-between">
-                <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                  <UserCheck className="w-6 h-6" />
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                    <UserCheck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-lg font-black text-slate-900">
+                      Ajukan Pendampingan Guru BK
+                    </h4>
+                    <p className="text-xs text-slate-500">
+                      Ibu Nenda, S.Pd. & Tim BK SMKN 4 Padalarang
+                    </p>
+                  </div>
                 </div>
                 <button
                   onClick={() => setCounselingModal(false)}
@@ -1021,47 +1206,97 @@ export default function HasilAsesmenPage() {
                 </button>
               </div>
 
-              <div className="space-y-1">
-                <h4 className="text-lg font-bold text-slate-900">Jadwal Konseling BK</h4>
-                <p className="text-xs text-slate-500">
-                  Unit Bimbingan & Konseling SMKN 4 Padalarang
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 space-y-1">
+                <p>
+                  <strong>Lokasi:</strong> Ruang Bimbingan & Konseling SMKN 4 Padalarang
+                </p>
+                <p>
+                  <strong>Jam Layanan:</strong> Senin – Jumat, 08.00 – 15.00 WIB
                 </p>
               </div>
 
-              <div className="space-y-3 text-xs text-slate-600 bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                <p>
-                  <strong>Narahubung:</strong> Ibu Nenda, S.Pd. (Koordinator BK)
-                </p>
-                <p>
-                  <strong>Lokasi:</strong> Ruang Bimbingan dan Konseling SMKN 4 Padalarang
-                </p>
-                <p>
-                  <strong>Waktu Pelayanan:</strong> Senin – Jumat, pukul 08.00 – 15.00 WIB
-                </p>
-                <p className="pt-2 text-slate-500 border-t border-slate-200 leading-relaxed">
-                  Data hasil asesmenmu telah tersimpan otomatis di Dasbor Guru BK, sehingga kamu
-                  bisa langsung menyebutkan Nama dan NISN saat sesi bimbingan.
-                </p>
-              </div>
+              {reqErrorMsg && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                  {reqErrorMsg}
+                </div>
+              )}
+              {reqSuccessMsg && (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
+                  {reqSuccessMsg}
+                </div>
+              )}
 
-              <div className="flex gap-2.5">
-                <button
-                  onClick={() => {
-                    setCounselingModal(false);
-                    handlePrint();
-                  }}
-                  className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition inline-flex items-center justify-center gap-1.5"
-                >
-                  <PhoneCall className="w-3.5 h-3.5" />
-                  Cetak PDF untuk BK
-                </button>
-                <button
-                  onClick={() => setCounselingModal(false)}
-                  className="flex-1 py-2.5 rounded-xl font-bold text-xs bg-indigo-600 text-white hover:bg-indigo-700 transition"
-                >
-                  Tutup Informasi
-                </button>
-              </div>
+              <form onSubmit={handleSubmitCounseling} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Apa yang ingin kamu diskusikan? *
+                  </label>
+                  <select
+                    value={reqTopic}
+                    onChange={(e) => setReqTopic(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+                  >
+                    <option value="Memantapkan pilihan program studi">
+                      Memantapkan pilihan program studi
+                    </option>
+                    <option value="Strategi jalur SNBP / UTBK-SNBT">
+                      Strategi jalur SNBP / UTBK-SNBT
+                    </option>
+                    <option value="Konsultasi kampus tujuan & beasiswa KIP-K">
+                      Konsultasi kampus tujuan & beasiswa KIP-K
+                    </option>
+                    <option value="Masih bingung memadukan minat dengan nilai rapor">
+                      Masih bingung memadukan minat dengan nilai rapor
+                    </option>
+                    <option value="Diskusi karier & persiapan setelah lulus SMK">
+                      Diskusi karier & persiapan setelah lulus SMK
+                    </option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Preferensi Waktu Konseling (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Contoh: Senin jam istirahat 2 / Rabu sepulang sekolah"
+                    value={reqPreferredTime}
+                    onChange={(e) => setReqPreferredTime(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Pesan atau Pertanyaan untuk Guru BK (Opsional)
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder="Ceritakan singkat hal yang ingin kamu konsultasikan bersama Ibu..."
+                    value={reqNote}
+                    onChange={(e) => setReqNote(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+
+                <div className="flex gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setCounselingModal(false)}
+                    className="px-4 py-2.5 rounded-xl font-semibold text-xs text-slate-600 bg-slate-100 hover:bg-slate-200 transition"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={reqSubmitting}
+                    className="flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-indigo-600 text-white hover:bg-indigo-700 shadow-md shadow-indigo-200 transition disabled:opacity-50"
+                  >
+                    {reqSubmitting ? "Mengirim Pengajuan..." : "Kirim Pengajuan Pendampingan"}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}

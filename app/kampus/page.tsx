@@ -3,12 +3,16 @@
 import { useState, useEffect } from "react";
 import {
   Search,
-  School,
   ExternalLink,
   MapPin,
   Award,
   BookOpen,
   Filter,
+  Plus,
+  Pencil,
+  Trash2,
+  ShieldCheck,
+  X,
 } from "lucide-react";
 
 interface MajorSimple {
@@ -33,11 +37,27 @@ interface CampusData {
 
 export default function KampusPage() {
   const [campuses, setCampuses] = useState<CampusData[]>([]);
+  const [isBK, setIsBK] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedType, setSelectedType] = useState("Semua");
 
-  useEffect(() => {
+  // Modal Admin BK State
+  const [campusModalOpen, setCampusModalOpen] = useState(false);
+  const [editingCampus, setEditingCampus] = useState<CampusData | null>(null);
+  const [cName, setCName] = useState("");
+  const [cShortName, setCShortName] = useState("");
+  const [cType, setCType] = useState("PTN");
+  const [cCity, setCCity] = useState("");
+  const [cProvince, setCProvince] = useState("Jawa Barat");
+  const [cAccreditation, setCAccreditation] = useState("Unggul");
+  const [cWebsite, setCWebsite] = useState("");
+  const [cPaths, setCPaths] = useState("SNBP, UTBK-SNBT, Seleksi Mandiri");
+  const [cSaving, setCSaving] = useState(false);
+  const [cError, setCError] = useState("");
+
+  const loadCampuses = () => {
+    setLoading(true);
     fetch("/api/campuses")
       .then((res) => res.json())
       .then((res) => {
@@ -47,6 +67,16 @@ export default function KampusPage() {
       })
       .catch((err) => console.error(err))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadCampuses();
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.authenticated && d.user?.role === "koordinator_bk") setIsBK(true);
+      })
+      .catch(() => {});
   }, []);
 
   const typeOptions = ["Semua", "PTN", "PTS"];
@@ -65,21 +95,112 @@ export default function KampusPage() {
     return matchesType && matchesSearch;
   });
 
+  const openAddModal = () => {
+    setEditingCampus(null);
+    setCName("");
+    setCShortName("");
+    setCType("PTN");
+    setCCity("");
+    setCProvince("Jawa Barat");
+    setCAccreditation("Unggul");
+    setCWebsite("https://");
+    setCPaths("SNBP, UTBK-SNBT, Seleksi Mandiri");
+    setCError("");
+    setCampusModalOpen(true);
+  };
+
+  const openEditModal = (c: CampusData) => {
+    setEditingCampus(c);
+    setCName(c.name);
+    setCShortName(c.shortName);
+    setCType(c.type);
+    setCCity(c.city);
+    setCProvince(c.province);
+    setCAccreditation(c.accreditation);
+    setCWebsite(c.websiteUrl);
+    setCPaths(c.admissionPaths.join(", "));
+    setCError("");
+    setCampusModalOpen(true);
+  };
+
+  const handleSaveCampus = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCSaving(true);
+    setCError("");
+    try {
+      const endpoint = editingCampus
+        ? `/api/bk/campuses/${editingCampus.id}`
+        : "/api/bk/campuses";
+      const method = editingCampus ? "PUT" : "POST";
+
+      const res = await fetch(endpoint, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: cName,
+          shortName: cShortName,
+          type: cType,
+          city: cCity,
+          province: cProvince,
+          accreditation: cAccreditation,
+          websiteUrl: cWebsite,
+          admissionPaths: cPaths.split(",").map((s) => s.trim()).filter(Boolean),
+        }),
+      });
+      const result = await res.json();
+      if (res.ok && result.success) {
+        setCampusModalOpen(false);
+        loadCampuses();
+      } else {
+        setCError(result.error || "Gagal menyimpan data kampus.");
+      }
+    } catch {
+      setCError("Gagal menghubungi server.");
+    } finally {
+      setCSaving(false);
+    }
+  };
+
+  const handleDeleteCampus = async (c: CampusData) => {
+    if (!window.confirm(`Hapus kampus "${c.name}" dari direktori?`)) return;
+    const res = await fetch(`/api/bk/campuses/${c.id}`, { method: "DELETE" });
+    if (res.ok) loadCampuses();
+    else alert("Gagal menghapus kampus.");
+  };
+
   return (
     <div className="min-h-screen bg-slate-50/60 py-10 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto space-y-8">
         {/* Header */}
-        <div className="space-y-3">
-          <span className="text-xs font-bold uppercase tracking-widest text-indigo-600">
-            Direktori Perguruan Tinggi
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
-            Kenali kampus, buka kemungkinan.
-          </h1>
-          <p className="text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
-            Eksplorasi pilihan Perguruan Tinggi Negeri (PTN) dan Perguruan Tinggi Swasta (PTS)
-            unggulan di Jawa Barat dan sekitarnya, lengkap dengan akreditasi dan jalur seleksi resmi.
-          </p>
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="space-y-3">
+            <span className="text-xs font-bold uppercase tracking-widest text-indigo-600">
+              Direktori Perguruan Tinggi
+            </span>
+            <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+              Kenali kampus, buka kemungkinan.
+            </h1>
+            <p className="text-sm sm:text-base text-slate-600 max-w-2xl leading-relaxed">
+              Eksplorasi pilihan Perguruan Tinggi Negeri (PTN) dan Perguruan Tinggi Swasta (PTS)
+              unggulan di Jawa Barat dan sekitarnya, lengkap dengan akreditasi dan jalur seleksi resmi.
+            </p>
+          </div>
+
+          {isBK && (
+            <div className="flex flex-col sm:items-end gap-2 shrink-0">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-700 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-200 w-fit">
+                <ShieldCheck className="w-3.5 h-3.5" /> Mode Admin Guru BK
+              </span>
+              <button
+                type="button"
+                onClick={openAddModal}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-indigo-600 hover:bg-indigo-700 shadow-md shadow-indigo-200 transition"
+              >
+                <Plus className="w-4 h-4" />
+                Tambah Kampus
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Search & Filter Bar */}
@@ -196,8 +317,8 @@ export default function KampusPage() {
                     </div>
                   </div>
 
-                  {/* External Link */}
-                  <div className="pt-4 border-t border-slate-100">
+                  {/* External Link & Admin Controls */}
+                  <div className="pt-4 border-t border-slate-100 space-y-2.5">
                     <a
                       href={campus.websiteUrl}
                       target="_blank"
@@ -207,10 +328,171 @@ export default function KampusPage() {
                       Kunjungi Portal PMB Resmi
                       <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
                     </a>
+
+                    {isBK && (
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(campus)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          Edit Kampus
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCampus(campus)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 transition"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Hapus
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {/* MODAL ADMIN BK: TAMBAH / EDIT KAMPUS */}
+        {isBK && campusModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
+            <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl border border-slate-100 space-y-5 max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 className="text-lg font-black text-slate-900">
+                  {editingCampus ? `Edit Kampus: ${editingCampus.shortName}` : "Tambah Kampus Baru"}
+                </h3>
+                <button
+                  onClick={() => setCampusModalOpen(false)}
+                  className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {cError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                  {cError}
+                </div>
+              )}
+
+              <form onSubmit={handleSaveCampus} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Nama Resmi Perguruan Tinggi *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Contoh: Politeknik Negeri Bandung"
+                    value={cName}
+                    onChange={(e) => setCName(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Singkatan *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: POLBAN"
+                      value={cShortName}
+                      onChange={(e) => setCShortName(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Jenis</label>
+                    <select
+                      value={cType}
+                      onChange={(e) => setCType(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white"
+                    >
+                      <option value="PTN-BH">PTN-BH</option>
+                      <option value="PTN">PTN</option>
+                      <option value="PTS">PTS</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Kota *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: Bandung Barat"
+                      value={cCity}
+                      onChange={(e) => setCCity(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Akreditasi</label>
+                    <select
+                      value={cAccreditation}
+                      onChange={(e) => setCAccreditation(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white"
+                    >
+                      <option value="Unggul">Unggul</option>
+                      <option value="A">A</option>
+                      <option value="Baik Sekali">Baik Sekali</option>
+                      <option value="B">B</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    URL Website Resmi *
+                  </label>
+                  <input
+                    type="url"
+                    required
+                    placeholder="https://www.polban.ac.id"
+                    value={cWebsite}
+                    onChange={(e) => setCWebsite(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Jalur Masuk (pisahkan dengan koma)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="SNBP, UTBK-SNBT, Jalur Mandiri"
+                    value={cPaths}
+                    onChange={(e) => setCPaths(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm"
+                  />
+                </div>
+
+                <div className="flex gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setCampusModalOpen(false)}
+                    className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={cSaving}
+                    className="flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 transition disabled:opacity-50"
+                  >
+                    {cSaving ? "Menyimpan..." : "Simpan Data Kampus"}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         )}
       </div>

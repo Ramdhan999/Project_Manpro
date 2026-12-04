@@ -1,77 +1,90 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUserBK } from "@/lib/auth";
+import { authorizeBKRequest, evaluateABAC } from "@/lib/accessControl";
+import { decryptPII } from "@/lib/crypto";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   try {
-    const user = await getCurrentUserBK();
-    if (!user) {
-      return NextResponse.json({ error: "Sesi tidak sah. Silakan masuk terlebih dahulu." }, { status: 401 });
+    const auth = await authorizeBKRequest(req, "bk:dashboard:view", {
+      resourceType: "DashboardBK",
+    });
+    if (!auth.authorized) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
     }
+    const { user } = auth;
 
     const { searchParams } = new URL(req.url);
     const filterClass = searchParams.get("class") || "";
+    const filterCounseling = searchParams.get("counseling") || "";
     const search = searchParams.get("search") || "";
 
-    // 1. Hitung Ringkasan Metrik
-    const totalStudents = await prisma.student.count();
-    const totalSessions = await prisma.assessmentSession.count();
-
-    // Siswa dengan skor tinggi (>= 88%)
-    const eligibleSnbpCandidates = await prisma.assessmentResult.count({
-      where: {
-        rank: 1,
-        matchScore: { gte: 88 },
+    const whereClause: any = {
+      student: {
+        school: user.school,
       },
-    });
+    };
 
-    // Siswa butuh pendampingan khusus (skor di bawah 80%)
-    const needCounselingCount = await prisma.assessmentResult.count({
-      where: {
-        rank: 1,
-        matchScore: { lt: 80 },
-      },
-    });
-
-    // 2. Ambil Daftar Riwayat Pengisian
-    const whereClause: any = {};
     if (filterClass) {
-      whereClause.student = { className: filterClass };
+      whereClause.student.className = filterClass;
     }
     if (search) {
-      whereClause.student = {
-        OR: [
-          { name: { contains: search } },
-          { nisn: { contains: search } },
-        ],
-      };
+      whereClause.student.OR = [
+        { name: { contains: search } },
+        { nisn: { contains: search } },
+      ];
+    }
+    if (filterCounseling) {
+      whereClause.counselingStatus = filterCounseling;
     }
 
-    const sessions = await prisma.assessmentSession.findMany({
-      where: whereClause,
-      orderBy: { completedAt: "desc" },
-      include: {
-        student: true,
-        results: {
-          orderBy: { rank: "asc" },
-          include: {
-            major: true,
+    const [allSchoolSessions, classesList] = await Promise.all([
+      prisma.assessmentSession.findMany({
+        where: whereClause,
+        orderBy: { completedAt: "desc" },
+        include: {
+          student: true,
+          results: {
+            orderBy: { rank: "asc" },
+            include: { major: true },
           },
         },
-      },
-      take: 100,
-    });
+        take: 150,
+      }),
+      prisma.student.findMany({
+        where: { school: user.school },
+        select: { className: true, school: true },
+        distinct: ["className"],
+        orderBy: { className: "asc" },
+      }),
+    ]);
 
-    // Ambil daftar kelas unik untuk dropdown filter
-    const classesList = await prisma.student.findMany({
-      select: { className: true },
-      distinct: ["className"],
-      orderBy: { className: "asc" },
-    });
+    // Enforce ABAC Grade-Scope Filtering pada level data
+    const abacFilteredSessions = allSchoolSessions.filter(
+      (s) =>
+        evaluateABAC(user, {
+          school: s.student.school,
+          studentClassName: s.student.className,
+        }).allowed
+    );
 
-    const formattedSessions = sessions.map((s, index) => {
+    const uniqueStudentIds = new Set(abacFilteredSessions.map((s) => s.student.id));
+    const pendingCounselingCount = abacFilteredSessions.filter((s) =>
+      ["MENGAJUKAN", "TERJADWAL"].includes(s.counselingStatus)
+    ).length;
+    const completedCounselingCount = abacFilteredSessions.filter(
+      (s) => s.counselingStatus === "SELESAI"
+    ).length;
+
+    const statusLabelMap: Record<string, string> = {
+      BELUM_AJUKAN: "Eksplorasi Mandiri",
+      MENGAJUKAN: "Ajukan Pendampingan",
+      TERJADWAL: "Terjadwal Konseling",
+      SELESAI: "Sudah Didampingi",
+    };
+
+    const formattedSessions = abacFilteredSessions.map((s, index) => {
       const top1 = s.results.find((r) => r.rank === 1);
       const top2 = s.results.find((r) => r.rank === 2);
       const top3 = s.results.find((r) => r.rank === 3);
@@ -84,7 +97,9 @@ export async function GET(req: Request) {
         name: s.student.name,
         className: s.student.className,
         school: s.student.school,
-        phone: s.student.phone || "-",
+        academicYear: s.student.academicYear || "2026/2027",
+        email: decryptPII(s.student.email) || "-",
+        phone: decryptPII(s.student.phone) || "-",
         completedAt: s.completedAt,
         dominantRiasec: s.dominantRiasec,
         primaryRecommendation: top1 ? top1.major.name : "-",
@@ -93,20 +108,37 @@ export async function GET(req: Request) {
         secondaryScore: top2 ? top2.matchScore : 0,
         tertiaryRecommendation: top3 ? top3.major.name : "-",
         tertiaryScore: top3 ? top3.matchScore : 0,
-        status: top1 && top1.matchScore >= 88 ? "Siap SNBP / PTN" : "Perlu Pendampingan",
+        counselingStatus: s.counselingStatus,
+        status: statusLabelMap[s.counselingStatus] || "Eksplorasi Mandiri",
+        counselingTopic: s.counselingTopic || "",
+        counselingPreferredTime: s.counselingPreferredTime || "",
+        counselingRequestNote: decryptPII(s.counselingRequestNote) || "",
+        counselingSchedule: s.counselingSchedule || "",
+        counselingNotes: decryptPII(s.counselingNotes) || "",
+        counselingUpdatedAt: s.counselingUpdatedAt,
       };
     });
+
+    const visibleClasses = classesList
+      .filter(
+        (c) =>
+          evaluateABAC(user, {
+            school: c.school,
+            studentClassName: c.className,
+          }).allowed
+      )
+      .map((c) => c.className);
 
     return NextResponse.json({
       success: true,
       currentUser: user,
       metrics: {
-        totalStudents,
-        totalMapped: totalSessions,
-        needCounseling: needCounselingCount,
-        eligibleSnbp: eligibleSnbpCandidates,
+        totalStudents: uniqueStudentIds.size,
+        totalMapped: abacFilteredSessions.length,
+        pendingCounseling: pendingCounselingCount,
+        completedCounseling: completedCounselingCount,
       },
-      classes: classesList.map((c) => c.className),
+      classes: visibleClasses,
       data: formattedSessions,
     });
   } catch (error) {

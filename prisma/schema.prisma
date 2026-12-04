@@ -8,13 +8,18 @@ generator client {
 }
 
 model UserBK {
-  id        Int      @id @default(autoincrement())
-  name      String
-  email     String   @unique
-  password  String
-  role      String   @default("guru_bk") // "koordinator_bk" | "guru_bk"
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id             Int      @id @default(autoincrement())
+  name           String
+  email          String   @unique
+  password       String
+  role           String   @default("guru_bk") // "koordinator_bk" | "guru_bk"
+  school         String   @default("SMKN 4 Padalarang")
+  assignedGrades String   @default("X,XI,XII") // Atribut ABAC: tingkat kelas yang didampingi
+  isActive       Boolean  @default(true)
+  oauthSubject   String?
+  oauthProvider  String   @default("local_oidc")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }
 
 model Student {
@@ -82,20 +87,27 @@ model MajorOnCampus {
 }
 
 model AssessmentSession {
-  id             String             @id @default(cuid())
-  studentId      Int
-  student        Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  scoreR         Float              @default(0)
-  scoreI         Float              @default(0)
-  scoreA         Float              @default(0)
-  scoreS         Float              @default(0)
-  scoreE         Float              @default(0)
-  scoreC         Float              @default(0)
-  dominantRiasec String
-  summaryTraits  String?            @db.Text
-  completedAt    DateTime           @default(now())
-  answers        AssessmentAnswer[]
-  results        AssessmentResult[]
+  id                      String             @id @default(cuid())
+  studentId               Int
+  student                 Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  scoreR                  Float              @default(0)
+  scoreI                  Float              @default(0)
+  scoreA                  Float              @default(0)
+  scoreS                  Float              @default(0)
+  scoreE                  Float              @default(0)
+  scoreC                  Float              @default(0)
+  dominantRiasec          String
+  summaryTraits           String?            @db.Text
+  counselingStatus        String             @default("BELUM_AJUKAN") // "BELUM_AJUKAN" | "MENGAJUKAN" | "TERJADWAL" | "SELESAI"
+  counselingTopic         String?
+  counselingPreferredTime String?
+  counselingRequestNote   String?            @db.Text
+  counselingSchedule      String?
+  counselingNotes         String?            @db.Text
+  counselingUpdatedAt     DateTime?
+  completedAt             DateTime           @default(now())
+  answers                 AssessmentAnswer[]
+  results                 AssessmentResult[]
 }
 
 model AssessmentAnswer {
@@ -114,8 +126,50 @@ model AssessmentResult {
   sessionId  String
   majorId    Int
   rank       Int // 1, 2, 3
-  matchScore Float // percentage e.g. 92.5
+  matchScore Float // percentage e.g. 42
   badgeLabel String? // "Pilihan Utama", "Alternatif Dekat", "Alternatif Berbobot"
   session    AssessmentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   major      Major             @relation(fields: [majorId], references: [id], onDelete: Cascade)
+}
+
+model EducationItem {
+  id          Int      @id @default(autoincrement())
+  type        String   @default("INFO") // "MITOS_FAKTA" | "INFO_BEASISWA" | "TIPS_SELEKSI"
+  title       String
+  subtitle    String?
+  content     String   @db.Text
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditLog {
+  id           Int      @id @default(autoincrement())
+  createdAt    DateTime @default(now())
+  actorId      Int?
+  actorEmail   String
+  actorRole    String
+  action       String
+  resourceType String
+  resourceId   String?
+  status       String   // "SUCCESS" | "DENIED" | "ALERT"
+  ipAddress    String?
+  userAgent    String?
+  details      String?  @db.Text
+  prevHash     String
+  entryHash    String
+}
+
+model OAuthAuthorizationCode {
+  code                String   @id
+  clientId            String
+  redirectUri         String   @db.Text
+  userId              Int
+  scope               String
+  nonce               String?
+  codeChallenge       String
+  codeChallengeMethod String   @default("S256")
+  expiresAt           DateTime
+  used                Boolean  @default(false)
+  createdAt           DateTime @default(now())
 }

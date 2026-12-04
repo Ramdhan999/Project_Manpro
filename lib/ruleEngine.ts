@@ -118,67 +118,98 @@ export function computeRecommendations(
   majors: MajorRuleData[],
   studentClassName: string
 ): RecommendationResult[] {
-  const results: RecommendationResult[] = [];
   const normalizedClass = studentClassName.toUpperCase();
 
-  majors.forEach((major) => {
+  interface RawCandidate {
+    major: MajorRuleData;
+    primaryCat: keyof RiasecScores;
+    secondaryCat: keyof RiasecScores;
+    primaryScore: number;
+    secondaryScore: number;
+    linearityBonus: number;
+    finalScore: number;
+  }
+
+  const candidates: RawCandidate[] = majors.map((major) => {
     const primaryCat = major.riasecPrimary.toUpperCase() as keyof RiasecScores;
     const secondaryCat = (major.riasecSecondary?.toUpperCase() || primaryCat) as keyof RiasecScores;
 
-    const primaryScore = scores[primaryCat] || 50;
-    const secondaryScore = scores[secondaryCat] || 50;
+    const primaryScore = scores[primaryCat] ?? 0;
+    const secondaryScore = scores[secondaryCat] ?? 0;
 
-    // Bobot: 60% dimensi utama + 30% dimensi sekunder + 10% rata-rata umum
-    const avgScore = (scores.R + scores.I + scores.A + scores.S + scores.E + scores.C) / 6;
-    let baseMatch = primaryScore * 0.6 + secondaryScore * 0.3 + avgScore * 0.1;
+    // Rumus murni & transparan: 85% dimensi utama + 15% dimensi pendukung
+    const baseMatch = primaryScore * 0.85 + secondaryScore * 0.15;
 
-    // Kontekstual Linieritas Jurusan SMK
+    // Bonus linieritas jurusan SMK (jika sesuai konsentrasi keahlian siswa)
     let linearityBonus = 0;
     if (normalizedClass.includes("RPL") || normalizedClass.includes("REKAYASA PERANGKAT LUNAK")) {
-      if (["IF", "SI", "STAT"].includes(major.code)) linearityBonus += 6;
+      if (major.code === "IF") linearityBonus += 5;
+      else if (major.code === "SI") linearityBonus += 3;
+      else if (major.code === "STAT") linearityBonus += 2;
     } else if (normalizedClass.includes("TKJ") || normalizedClass.includes("JARINGAN")) {
-      if (["TE", "IF", "SI"].includes(major.code)) linearityBonus += 6;
+      if (major.code === "TE") linearityBonus += 5;
+      else if (major.code === "IF") linearityBonus += 3;
+      else if (major.code === "SI") linearityBonus += 2;
     } else if (normalizedClass.includes("DKV") || normalizedClass.includes("DESAIN") || normalizedClass.includes("MULTIMEDIA")) {
-      if (["DKV", "SI"].includes(major.code)) linearityBonus += 7;
+      if (major.code === "DKV") linearityBonus += 5;
+      else if (major.code === "SI") linearityBonus += 2;
     } else if (normalizedClass.includes("OTO") || normalizedClass.includes("TKR") || normalizedClass.includes("TBSM")) {
-      if (["TM", "TE"].includes(major.code)) linearityBonus += 7;
+      if (major.code === "TM") linearityBonus += 5;
+      else if (major.code === "TE") linearityBonus += 2;
     } else if (normalizedClass.includes("MESIN") || normalizedClass.includes("TPM")) {
-      if (["TM", "TE"].includes(major.code)) linearityBonus += 7;
+      if (major.code === "TM") linearityBonus += 5;
+      else if (major.code === "TE") linearityBonus += 2;
     } else if (normalizedClass.includes("AK") || normalizedClass.includes("AKUNTANSI")) {
-      if (["AK", "MAN", "SI"].includes(major.code)) linearityBonus += 6;
-    } else if (normalizedClass.includes("BDP") || normalizedClass.includes("PEMASARAN")) {
-      if (["MAN", "SI"].includes(major.code)) linearityBonus += 6;
+      if (major.code === "AK") linearityBonus += 5;
+      else if (major.code === "MAN") linearityBonus += 3;
+    } else if (normalizedClass.includes("BDP") || normalizedClass.includes("BISNIS") || normalizedClass.includes("PEMASARAN")) {
+      if (major.code === "MAN") linearityBonus += 5;
+      else if (major.code === "SI") linearityBonus += 3;
+      else if (major.code === "AK") linearityBonus += 2;
     }
 
-    let finalScore = Math.min(96, Math.max(65, Math.round(baseMatch + linearityBonus)));
+    // Nilai murni apa adanya (0 - 100%) tanpa rekayasa paksa naik/turun
+    const finalScore = Math.min(100, Math.max(0, Math.round(baseMatch + linearityBonus)));
 
-    // Susun Alasan Pencocokan (Rule-based Explanation)
-    let reason = `Tingkat kecocokan ${finalScore}% didasari oleh tingginya skor dimensi ${primaryCat} (${primaryScore}%) dan ${secondaryCat} (${secondaryScore}%).`;
-    if (linearityBonus > 0) {
-      reason += ` Didukung latar belakang kejuruan ${studentClassName} yang memiliki linearitas keilmuan kuat dengan program studi ${major.name}.`;
+    return {
+      major,
+      primaryCat,
+      secondaryCat,
+      primaryScore,
+      secondaryScore,
+      linearityBonus,
+      finalScore,
+    };
+  });
+
+  // Urutkan berdasarkan nilai murni tertinggi
+  candidates.sort((a, b) => b.finalScore - a.finalScore);
+
+  const labels = [
+    "Pilihan Utama",
+    "Alternatif Dekat",
+    "Alternatif Berbobot",
+    "Alternatif Pendukung",
+    "Alternatif Pilihan",
+  ];
+
+  return candidates.map((c, index) => {
+    const matchScore = c.finalScore;
+
+    let reason = `Skor kecocokan ${matchScore}% dihitung dari dimensi utama ${c.primaryCat} (${c.primaryScore}% × 85%) dan pendukung ${c.secondaryCat} (${c.secondaryScore}% × 15%).`;
+    if (c.linearityBonus > 0) {
+      reason += ` Ditambah keselarasan kejuruan ${studentClassName} (+${c.linearityBonus}%).`;
     }
 
-    results.push({
-      majorId: major.id,
-      majorCode: major.code,
-      majorName: major.name,
-      category: major.category,
-      matchScore: finalScore,
-      rank: 0,
-      badgeLabel: "",
+    return {
+      majorId: c.major.id,
+      majorCode: c.major.code,
+      majorName: c.major.name,
+      category: c.major.category,
+      matchScore,
+      rank: index + 1,
+      badgeLabel: labels[index] || "Alternatif Pilihan",
       matchReason: reason,
-    });
+    };
   });
-
-  // Urutkan berdasarkan matchScore tertinggi
-  results.sort((a, b) => b.matchScore - a.matchScore);
-
-  // Label badges
-  const labels = ["Pilihan Utama", "Alternatif Dekat", "Alternatif Berbobot", "Alternatif Pendukung", "Alternatif Pilihan"];
-  results.forEach((res, index) => {
-    res.rank = index + 1;
-    res.badgeLabel = labels[index] || "Alternatif Pilihan";
-  });
-
-  return results;
 }

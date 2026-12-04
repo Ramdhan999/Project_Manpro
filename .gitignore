@@ -19,6 +19,7 @@ yarn-error.log*
 .env
 .env*.local
 .env.production
+.oidc-jwks.json
 
 # misc
 .DS_Store
