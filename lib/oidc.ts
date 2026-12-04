@@ -19,6 +19,19 @@ let cachedKeys: StoredKeyPair | null = null;
 async function getOrCreateRsaKeys(): Promise<StoredKeyPair> {
   if (cachedKeys) return cachedKeys;
 
+  // Support persistent RSA keypair via env var for serverless platforms (Vercel)
+  if (process.env.OIDC_JWKS_JSON) {
+    try {
+      const raw = JSON.parse(process.env.OIDC_JWKS_JSON) as StoredKeyPair;
+      if (raw?.kid && raw?.privateJwk && raw?.publicJwk) {
+        cachedKeys = raw;
+        return cachedKeys;
+      }
+    } catch (err) {
+      console.warn("Gagal parsing OIDC_JWKS_JSON:", err);
+    }
+  }
+
   if (fs.existsSync(JWKS_FILE_PATH)) {
     try {
       const raw = JSON.parse(fs.readFileSync(JWKS_FILE_PATH, "utf8")) as StoredKeyPair;
